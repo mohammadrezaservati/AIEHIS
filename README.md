@@ -38,15 +38,36 @@ Run the benchmark with:
 python benchmark_aiehis.py
 ```
 
-## Tamarin verification
+## AIEHIS storage cost
+
+| Protocol | User (bits) | Hospital server (bits) | IoT device (bits) | Total (bits) |
+| --- | ---: | ---: | ---: | ---: |
+| **AIEHIS** | 1120 | 514 | 320 | **1954** |
+
+## Formal analysis
+
+<details>
+<summary>Scyther analysis</summary>
+
+The manuscript reports a bounded Scyther analysis of the AIEHIS
+authentication model. Scyther found one trace pattern for the initial
+user message. Within the search bounds, it found no trace patterns
+reaching the end of the three roles. The `autoverify` results apply
+to the automatically generated claims within the configured search
+bounds.
+
+</details>
+
+<details>
+<summary>Tamarin analysis and figures</summary>
 
 The verification used Tamarin Prover 1.11.0 with Maude 2.7.1.
 Tamarin verified the `executable` lemma in eight proof steps under
-direct message delivery. The witness shows a complete four-message run
-in which the user and the IoT device derive the same session key.
+direct message delivery. The witness shows a complete four-message
+run in which the user and the IoT device derive the same session key.
 
-To reproduce this check, place the model file
-`AIEHIS_Direct_Split_Test.spthy` in the working directory and run:
+To reproduce the check, run the following command from the directory
+containing `AIEHIS_Direct_Split_Test.spthy`:
 
 ```bash
 tamarin-prover --prove=executable AIEHIS_Direct_Split_Test.spthy
@@ -54,7 +75,7 @@ tamarin-prover --prove=executable AIEHIS_Direct_Split_Test.spthy
 
 ### Direct-delivery model
 
-![Original Tamarin terminal output showing the verified executability lemma](./Result%20tamarin.PNG)
+![Original Tamarin terminal output](./Result%20tamarin.PNG)
 
 *Original terminal output from the 15.55-second rerun.*
 
@@ -70,3 +91,5 @@ tamarin-prover --prove=executable AIEHIS_Direct_Split_Test.spthy
 *An intermediate proof step in Tamarin's browser interface. The
 public-channel analysis remained inconclusive within the available
 time and memory limits.*
+
+</details>
