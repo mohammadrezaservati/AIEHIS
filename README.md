@@ -37,6 +37,27 @@ python benchmark_aiehis.py
 
 The reported check used Tamarin Prover 1.11.0 with Maude 2.7.1.
 
+
+
+## Tamarin verification figures
+
+### Direct-delivery model
+
+Tamarin verified that the user and the IoT device can derive the same
+session key in a complete execution under direct message delivery.
+
+![Original terminal output for the verified executability lemma](figures/tamarin-terminal-output.png)
+
+[Formatted view of the lemma and verification result](figures/tamarin-executability-summary.png)
+
+### Public-channel model
+
+The figure shows an intermediate proof step in Tamarin's browser
+interface. The public-channel analysis remained inconclusive.
+
+![Intermediate proof step for the public-channel model](figures/tamarin-public-channel-interactive.png)
+
+
 ```bash
 tamarin-prover --prove=executable AIEHIS_Direct_Split_Test.spthy
 ```
