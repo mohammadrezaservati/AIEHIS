@@ -1,0 +1,3085 @@
+maude tool: 'maude'
+ checking version: 2.7.1. OK.
+ checking installation: OK.
+[Theory AIEHIS] Theory loaded
+[Theory AIEHIS] Theory translated
+[Theory AIEHIS] Derivation checks started
+[Theory AIEHIS] Derivation checks ended
+[Theory AIEHIS] Theory closed
+[Saturating Sources] Step 1 (Max 5)
+[Saturating Sources] Done
+theory AIEHIS begin
+
+// Function signature and definition of the equational theory E
+
+builtins: diffie-hellman, xor
+functions: decode_point/1, encode_point/1, fst/1, h/1, h1/1, pair/2,
+           snd/1
+equations:
+    decode_point(encode_point(x)) = x,
+    fst(<x.1, x.2>) = x.1,
+    snd(<x.1, x.2>) = x.2
+
+
+
+
+
+
+
+
+
+
+
+restriction Equality:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  // safety formula
+
+rule (modulo E) Initialize:
+   [ Fr( ~sk_s ), Fr( ~hidp ), Fr( ~expiry ) ]
+  -->
+   [
+   !UserData( 'g'^~sk_s, ~hidp, 'g'^~sk_s^h(<~hidp, ~sk_s>) ),
+   !ServerData( ~sk_s, ~hidp, ~expiry ),
+   !DeviceData( 'g'^~sk_s, h(<<'D', ~sk_s>, ~expiry>) ), Out( 'g'^~sk_s )
+   ]
+
+  /*
+  rule (modulo AC) Initialize:
+     [ Fr( ~sk_s ), Fr( ~hidp ), Fr( ~expiry ) ]
+    -->
+     [
+     !UserData( 'g'^~sk_s, ~hidp, 'g'^(~sk_s*h(<~hidp, ~sk_s>)) ),
+     !ServerData( ~sk_s, ~hidp, ~expiry ),
+     !DeviceData( 'g'^~sk_s, h(<<'D', ~sk_s>, ~expiry>) ), Out( 'g'^~sk_s )
+     ]
+  */
+
+rule (modulo E) U_Send_1:
+   [ !UserData( pk_s, hidp, cert_u ), Fr( ~n1 ), Fr( ~ts1 ) ]
+  --[ UserSent( pk_s^~n1 ) ]->
+   [
+   UserWaiting( ~n1, pk_s^~n1 ),
+   Out( <'g'^~n1, (h1(<pk_s^~n1, ~ts1>)⊕<hidp, 'D'>), 
+         h(<<<<'D', pk_s^~n1>, (h1(<pk_s^~n1, ~ts1>)⊕<hidp, 'D'>)>, cert_u>, ~ts1
+           >), 
+         ~ts1>
+   ),
+   DirectM1( 'g'^~n1, (h1(<pk_s^~n1, ~ts1>)⊕<hidp, 'D'>),
+             h(<<<<'D', pk_s^~n1>, (h1(<pk_s^~n1, ~ts1>)⊕<hidp, 'D'>)>, cert_u>, ~ts1
+               >),
+             ~ts1
+   )
+   ]
+
+  /*
+  rule (modulo AC) U_Send_1:
+     [ !UserData( pk_s, hidp, cert_u ), Fr( ~n1 ), Fr( ~ts1 ) ]
+    --[ UserSent( z ) ]->
+     [
+     UserWaiting( ~n1, z ),
+     Out( <'g'^~n1, (h1(<z, ~ts1>)⊕<hidp, 'D'>), 
+           h(<<<<'D', z>, (h1(<z, ~ts1>)⊕<hidp, 'D'>)>, cert_u>, ~ts1>), ~ts1>
+     ),
+     DirectM1( 'g'^~n1, (h1(<z, ~ts1>)⊕<hidp, 'D'>),
+               h(<<<<'D', z>, (h1(<z, ~ts1>)⊕<hidp, 'D'>)>, cert_u>, ~ts1>), ~ts1
+     )
+     ]
+    variants (modulo AC)
+    1. ~n1   = ~n1.24
+       pk_s  = pk_s.28
+       z     = pk_s.28^~n1.24
+    
+    2. ~n1   = ~n1.25
+       pk_s  = z.30^inv(~n1.25)
+       z     = z.30
+    
+    3. ~n1   = ~n1.218
+       pk_s  = x.433^x.434
+       z     = x.433^(~n1.218*x.434)
+    
+    4. ~n1   = ~n1.222
+       pk_s  = x.441^inv((~n1.222*x.442))
+       z     = x.441^inv(x.442)
+    
+    5. ~n1   = ~n1.222
+       pk_s  = x.441^(x.442*inv(~n1.222))
+       z     = x.441^x.442
+    
+    6. ~n1   = ~n1.223
+       pk_s  = x.442^(x.443*inv((~n1.223*x.444)))
+       z     = x.442^(x.443*inv(x.444))
+    
+    7. pk_s  = DH_neutral
+       z     = DH_neutral
+  */
+
+rule (modulo E) S_Receive_1_Send_2:
+   [
+   !ServerData( sk_s, hidp_current, expiry ), DirectM1( c1, c3, c4, ts1 ),
+   Fr( ~n2 ), Fr( ~ts2 )
+   ]
+  --[
+  Eq( c3, (h1(<c1^sk_s, ts1>)⊕<hidp_current, 'D'>) ),
+  Eq( h(<<<<'D', c1^sk_s>, c3>, 'g'^sk_s^h(<hidp_current, sk_s>)>, ts1>),
+      c4
+  )
+  ]->
+   [
+   ServerWaiting( c1^sk_s, ~ts2 ),
+   Out( <'g'^~n2, 
+         (encode_point(c1^sk_s)⊕h1(<'g'^~n2^h(<<'D', sk_s>, expiry>), ~ts2>)), 
+         h(<<<<'D', c1^sk_s>, 'g'^~n2>, 'g'^~n2^h(<<'D', sk_s>, expiry>)>, ~ts2
+           >), 
+         ~ts2>
+   ),
+   DirectM2( 'g'^~n2,
+             (encode_point(c1^sk_s)⊕h1(<'g'^~n2^h(<<'D', sk_s>, expiry>), ~ts2>)),
+             h(<<<<'D', c1^sk_s>, 'g'^~n2>, 'g'^~n2^h(<<'D', sk_s>, expiry>)>, ~ts2>),
+             ~ts2
+   )
+   ]
+
+  /*
+  rule (modulo AC) S_Receive_1_Send_2:
+     [
+     !ServerData( sk_s, hidp_current, expiry ), DirectM1( c1, c3, c4, ts1 ),
+     Fr( ~n2 ), Fr( ~ts2 )
+     ]
+    --[
+    Eq( c3, (h1(<z, ts1>)⊕<hidp_current, 'D'>) ),
+    Eq( h(<<<<'D', z>, c3>, 'g'^x>, ts1>), c4 )
+    ]->
+     [
+     ServerWaiting( z, ~ts2 ),
+     Out( <'g'^~n2, 
+           (encode_point(z)⊕h1(<'g'^(~n2*h(<<'D', sk_s>, expiry>)), ~ts2>)), 
+           h(<<<<'D', z>, 'g'^~n2>, 'g'^(~n2*h(<<'D', sk_s>, expiry>))>, ~ts2>), 
+           ~ts2>
+     ),
+     DirectM2( 'g'^~n2,
+               (encode_point(z)⊕h1(<'g'^(~n2*h(<<'D', sk_s>, expiry>)), ~ts2>)),
+               h(<<<<'D', z>, 'g'^~n2>, 'g'^(~n2*h(<<'D', sk_s>, expiry>))>, ~ts2>),
+               ~ts2
+     )
+     ]
+    variants (modulo AC)
+     1. c1    = c1.61
+        hidp_current
+              = hidp_current.65
+        sk_s  = one
+        x     = h(<hidp_current.65, one>)
+        z     = c1.61
+    
+     2. c1    = c1.62
+        hidp_current
+              = hidp_current.66
+        sk_s  = sk_s.67
+        x     = (sk_s.67*h(<hidp_current.66, sk_s.67>))
+        z     = c1.62^sk_s.67
+    
+     3. c1    = DH_neutral
+        hidp_current
+              = hidp_current.58
+        sk_s  = sk_s.59
+        x     = (sk_s.59*h(<hidp_current.58, sk_s.59>))
+        z     = DH_neutral
+    
+     4. c1    = z.63^inv(sk_s.61)
+        hidp_current
+              = hidp_current.60
+        sk_s  = sk_s.61
+        x     = (sk_s.61*h(<hidp_current.60, sk_s.61>))
+        z     = z.63
+    
+     5. c1    = z.1595^x.3176
+        hidp_current
+              = hidp_current.1592
+        sk_s  = inv(x.3176)
+        x     = (h(<hidp_current.1592, inv(x.3176)>)*inv(x.3176))
+        z     = z.1595
+    
+     6. c1    = z.1596^(x.3177*inv(x.3178))
+        hidp_current
+              = hidp_current.1593
+        sk_s  = (x.3178*inv(x.3177))
+        x     = (x.3178*h(<hidp_current.1593, (x.3178*inv(x.3177))>)*inv(x.3177))
+        z     = z.1596
+    
+     7. c1    = x.3175^x.3176
+        hidp_current
+              = hidp_current.1592
+        sk_s  = sk_s.1593
+        x     = (sk_s.1593*h(<hidp_current.1592, sk_s.1593>))
+        z     = x.3175^(sk_s.1593*x.3176)
+    
+     8. c1    = x.3175^(x.3176*inv(sk_s.1593))
+        hidp_current
+              = hidp_current.1592
+        sk_s  = sk_s.1593
+        x     = (sk_s.1593*h(<hidp_current.1592, sk_s.1593>))
+        z     = x.3175^x.3176
+    
+     9. c1    = x.3176^inv((sk_s.1594*x.3178))
+        hidp_current
+              = hidp_current.1593
+        sk_s  = sk_s.1594
+        x     = (sk_s.1594*h(<hidp_current.1593, sk_s.1594>))
+        z     = x.3176^inv(x.3178)
+    
+    10. c1    = x.3176^(x.3177*x.3178)
+        hidp_current
+              = hidp_current.1593
+        sk_s  = inv(x.3177)
+        x     = (h(<hidp_current.1593, inv(x.3177)>)*inv(x.3177))
+        z     = x.3176^x.3178
+    
+    11. c1    = x.3177^(x.3178*x.3179*inv(x.3180))
+        hidp_current
+              = hidp_current.1594
+        sk_s  = (x.3180*inv(x.3178))
+        x     = (x.3180*h(<hidp_current.1594, (x.3180*inv(x.3178))>)*inv(x.3178))
+        z     = x.3177^x.3179
+    
+    12. c1    = x.3177^(x.3178*inv((sk_s.1595*x.3180)))
+        hidp_current
+              = hidp_current.1594
+        sk_s  = sk_s.1595
+        x     = (sk_s.1595*h(<hidp_current.1594, sk_s.1595>))
+        z     = x.3177^(x.3178*inv(x.3180))
+    
+    13. c1    = x.3177^(x.3178*inv((x.3179*x.3180)))
+        hidp_current
+              = hidp_current.1594
+        sk_s  = (x.3179*inv(x.3178))
+        x     = (x.3179*h(<hidp_current.1594, (x.3179*inv(x.3178))>)*inv(x.3178))
+        z     = x.3177^inv(x.3180)
+    
+    14. c1    = x.3178^(x.3179*x.3180*inv((x.3181*x.3182)))
+        hidp_current
+              = hidp_current.1595
+        sk_s  = (x.3181*inv(x.3179))
+        x     = (x.3181*h(<hidp_current.1595, (x.3181*inv(x.3179))>)*inv(x.3179))
+        z     = x.3178^(x.3180*inv(x.3182))
+    
+    15. c1    = x.3180^x.3181
+        hidp_current
+              = hidp_current.1597
+        sk_s  = inv((x.3181*x.3186))
+        x     = (h(<hidp_current.1597, inv((x.3181*x.3186))>)*
+                 inv((x.3181*x.3186)))
+        z     = x.3180^inv(x.3186)
+    
+    16. c1    = x.3180^x.3181
+        hidp_current
+              = hidp_current.1597
+        sk_s  = (x.3186*inv(x.3181))
+        x     = (x.3186*h(<hidp_current.1597, (x.3186*inv(x.3181))>)*inv(x.3181))
+        z     = x.3180^x.3186
+    
+    17. c1    = x.3180^inv(x.3181)
+        hidp_current
+              = hidp_current.1597
+        sk_s  = inv(x.3186)
+        x     = (h(<hidp_current.1597, inv(x.3186)>)*inv(x.3186))
+        z     = x.3180^inv((x.3181*x.3186))
+    
+    18. c1    = x.3180^inv(x.3181)
+        hidp_current
+              = hidp_current.1597
+        sk_s  = (x.3181*x.3186)
+        x     = (x.3181*x.3186*h(<hidp_current.1597, (x.3181*x.3186)>))
+        z     = x.3180^x.3186
+    
+    19. c1    = x.3181^x.3182
+        hidp_current
+              = hidp_current.1598
+        sk_s  = (x.3187*inv((x.3182*x.3188)))
+        x     = (x.3187*h(<hidp_current.1598, (x.3187*inv((x.3182*x.3188)))>)*
+                 inv((x.3182*x.3188)))
+        z     = x.3181^(x.3187*inv(x.3188))
+    
+    20. c1    = x.3181^inv(x.3182)
+        hidp_current
+              = hidp_current.1598
+        sk_s  = (x.3187*inv(x.3188))
+        x     = (x.3187*h(<hidp_current.1598, (x.3187*inv(x.3188))>)*inv(x.3188))
+        z     = x.3181^(x.3187*inv((x.3182*x.3188)))
+    
+    21. c1    = x.3181^inv((x.3182*x.3183))
+        hidp_current
+              = hidp_current.1598
+        sk_s  = (x.3182*x.3188)
+        x     = (x.3182*x.3188*h(<hidp_current.1598, (x.3182*x.3188)>))
+        z     = x.3181^(x.3188*inv(x.3183))
+    
+    22. c1    = x.3181^inv((x.3182*x.3183))
+        hidp_current
+              = hidp_current.1598
+        sk_s  = (x.3182*inv(x.3188))
+        x     = (x.3182*h(<hidp_current.1598, (x.3182*inv(x.3188))>)*inv(x.3188))
+        z     = x.3181^inv((x.3183*x.3188))
+    
+    23. c1    = x.3181^(x.3182*x.3183)
+        hidp_current
+              = hidp_current.1598
+        sk_s  = inv((x.3182*x.3188))
+        x     = (h(<hidp_current.1598, inv((x.3182*x.3188))>)*
+                 inv((x.3182*x.3188)))
+        z     = x.3181^(x.3183*inv(x.3188))
+    
+    24. c1    = x.3181^(x.3182*x.3183)
+        hidp_current
+              = hidp_current.1598
+        sk_s  = (x.3188*inv(x.3182))
+        x     = (x.3188*h(<hidp_current.1598, (x.3188*inv(x.3182))>)*inv(x.3182))
+        z     = x.3181^(x.3183*x.3188)
+    
+    25. c1    = x.3181^(x.3182*inv(x.3183))
+        hidp_current
+              = hidp_current.1598
+        sk_s  = inv(x.3188)
+        x     = (h(<hidp_current.1598, inv(x.3188)>)*inv(x.3188))
+        z     = x.3181^(x.3182*inv((x.3183*x.3188)))
+    
+    26. c1    = x.3181^(x.3182*inv(x.3183))
+        hidp_current
+              = hidp_current.1598
+        sk_s  = inv((x.3182*x.3188))
+        x     = (h(<hidp_current.1598, inv((x.3182*x.3188))>)*
+                 inv((x.3182*x.3188)))
+        z     = x.3181^inv((x.3183*x.3188))
+    
+    27. c1    = x.3181^(x.3182*inv(x.3183))
+        hidp_current
+              = hidp_current.1598
+        sk_s  = (x.3183*x.3188)
+        x     = (x.3183*x.3188*h(<hidp_current.1598, (x.3183*x.3188)>))
+        z     = x.3181^(x.3182*x.3188)
+    
+    28. c1    = x.3181^(x.3182*inv(x.3183))
+        hidp_current
+              = hidp_current.1598
+        sk_s  = (x.3183*x.3188*inv(x.3182))
+        x     = (x.3183*x.3188*
+                 h(<hidp_current.1598, (x.3183*x.3188*inv(x.3182))>)*inv(x.3182))
+        z     = x.3181^x.3188
+    
+    29. c1    = x.3181^(x.3182*inv(x.3183))
+        hidp_current
+              = hidp_current.1598
+        sk_s  = (x.3183*inv((x.3182*x.3188)))
+        x     = (x.3183*h(<hidp_current.1598, (x.3183*inv((x.3182*x.3188)))>)*
+                 inv((x.3182*x.3188)))
+        z     = x.3181^inv(x.3188)
+    
+    30. c1    = x.3182^inv((x.3183*x.3184))
+        hidp_current
+              = hidp_current.1599
+        sk_s  = (x.3183*x.3189*inv(x.3190))
+        x     = (x.3183*x.3189*
+                 h(<hidp_current.1599, (x.3183*x.3189*inv(x.3190))>)*inv(x.3190))
+        z     = x.3182^(x.3189*inv((x.3184*x.3190)))
+    
+    31. c1    = x.3182^(x.3183*x.3184)
+        hidp_current
+              = hidp_current.1599
+        sk_s  = (x.3189*inv((x.3183*x.3190)))
+        x     = (x.3189*h(<hidp_current.1599, (x.3189*inv((x.3183*x.3190)))>)*
+                 inv((x.3183*x.3190)))
+        z     = x.3182^(x.3184*x.3189*inv(x.3190))
+    
+    32. c1    = x.3182^(x.3183*x.3184*inv(x.3185))
+        hidp_current
+              = hidp_current.1599
+        sk_s  = inv((x.3183*x.3190))
+        x     = (h(<hidp_current.1599, inv((x.3183*x.3190))>)*
+                 inv((x.3183*x.3190)))
+        z     = x.3182^(x.3184*inv((x.3185*x.3190)))
+    
+    33. c1    = x.3182^(x.3183*x.3184*inv(x.3185))
+        hidp_current
+              = hidp_current.1599
+        sk_s  = (x.3185*x.3190*inv(x.3183))
+        x     = (x.3185*x.3190*
+                 h(<hidp_current.1599, (x.3185*x.3190*inv(x.3183))>)*inv(x.3183))
+        z     = x.3182^(x.3184*x.3190)
+    
+    34. c1    = x.3182^(x.3183*x.3184*inv(x.3185))
+        hidp_current
+              = hidp_current.1599
+        sk_s  = (x.3185*inv((x.3183*x.3190)))
+        x     = (x.3185*h(<hidp_current.1599, (x.3185*inv((x.3183*x.3190)))>)*
+                 inv((x.3183*x.3190)))
+        z     = x.3182^(x.3184*inv(x.3190))
+    
+    35. c1    = x.3182^(x.3183*inv(x.3184))
+        hidp_current
+              = hidp_current.1599
+        sk_s  = (x.3184*x.3189*inv((x.3183*x.3190)))
+        x     = (x.3184*x.3189*
+                 h(<hidp_current.1599, (x.3184*x.3189*inv((x.3183*x.3190)))>)*
+                 inv((x.3183*x.3190)))
+        z     = x.3182^(x.3189*inv(x.3190))
+    
+    36. c1    = x.3182^(x.3183*inv(x.3184))
+        hidp_current
+              = hidp_current.1599
+        sk_s  = (x.3189*inv(x.3190))
+        x     = (x.3189*h(<hidp_current.1599, (x.3189*inv(x.3190))>)*inv(x.3190))
+        z     = x.3182^(x.3183*x.3189*inv((x.3184*x.3190)))
+    
+    37. c1    = x.3182^(x.3183*inv(x.3184))
+        hidp_current
+              = hidp_current.1599
+        sk_s  = (x.3189*inv((x.3183*x.3190)))
+        x     = (x.3189*h(<hidp_current.1599, (x.3189*inv((x.3183*x.3190)))>)*
+                 inv((x.3183*x.3190)))
+        z     = x.3182^(x.3189*inv((x.3184*x.3190)))
+    
+    38. c1    = x.3182^(x.3183*inv((x.3184*x.3185)))
+        hidp_current
+              = hidp_current.1599
+        sk_s  = (x.3184*x.3190)
+        x     = (x.3184*x.3190*h(<hidp_current.1599, (x.3184*x.3190)>))
+        z     = x.3182^(x.3183*x.3190*inv(x.3185))
+    
+    39. c1    = x.3182^(x.3183*inv((x.3184*x.3185)))
+        hidp_current
+              = hidp_current.1599
+        sk_s  = (x.3184*x.3190*inv(x.3183))
+        x     = (x.3184*x.3190*
+                 h(<hidp_current.1599, (x.3184*x.3190*inv(x.3183))>)*inv(x.3183))
+        z     = x.3182^(x.3190*inv(x.3185))
+    
+    40. c1    = x.3182^(x.3183*inv((x.3184*x.3185)))
+        hidp_current
+              = hidp_current.1599
+        sk_s  = (x.3184*inv(x.3190))
+        x     = (x.3184*h(<hidp_current.1599, (x.3184*inv(x.3190))>)*inv(x.3190))
+        z     = x.3182^(x.3183*inv((x.3185*x.3190)))
+    
+    41. c1    = x.3182^(x.3183*inv((x.3184*x.3185)))
+        hidp_current
+              = hidp_current.1599
+        sk_s  = (x.3184*inv((x.3183*x.3190)))
+        x     = (x.3184*h(<hidp_current.1599, (x.3184*inv((x.3183*x.3190)))>)*
+                 inv((x.3183*x.3190)))
+        z     = x.3182^inv((x.3185*x.3190))
+    
+    42. c1    = x.3183^(x.3184*x.3185*inv(x.3186))
+        hidp_current
+              = hidp_current.1600
+        sk_s  = (x.3186*x.3191*inv((x.3184*x.3192)))
+        x     = (x.3186*x.3191*
+                 h(<hidp_current.1600, (x.3186*x.3191*inv((x.3184*x.3192)))>)*
+                 inv((x.3184*x.3192)))
+        z     = x.3183^(x.3185*x.3191*inv(x.3192))
+    
+    43. c1    = x.3183^(x.3184*x.3185*inv(x.3186))
+        hidp_current
+              = hidp_current.1600
+        sk_s  = (x.3191*inv((x.3184*x.3192)))
+        x     = (x.3191*h(<hidp_current.1600, (x.3191*inv((x.3184*x.3192)))>)*
+                 inv((x.3184*x.3192)))
+        z     = x.3183^(x.3185*x.3191*inv((x.3186*x.3192)))
+    
+    44. c1    = x.3183^(x.3184*x.3185*inv((x.3186*x.3187)))
+        hidp_current
+              = hidp_current.1600
+        sk_s  = (x.3186*x.3192*inv(x.3184))
+        x     = (x.3186*x.3192*
+                 h(<hidp_current.1600, (x.3186*x.3192*inv(x.3184))>)*inv(x.3184))
+        z     = x.3183^(x.3185*x.3192*inv(x.3187))
+    
+    45. c1    = x.3183^(x.3184*x.3185*inv((x.3186*x.3187)))
+        hidp_current
+              = hidp_current.1600
+        sk_s  = (x.3186*inv((x.3184*x.3192)))
+        x     = (x.3186*h(<hidp_current.1600, (x.3186*inv((x.3184*x.3192)))>)*
+                 inv((x.3184*x.3192)))
+        z     = x.3183^(x.3185*inv((x.3187*x.3192)))
+    
+    46. c1    = x.3183^(x.3184*inv((x.3185*x.3186)))
+        hidp_current
+              = hidp_current.1600
+        sk_s  = (x.3185*x.3191*inv(x.3192))
+        x     = (x.3185*x.3191*
+                 h(<hidp_current.1600, (x.3185*x.3191*inv(x.3192))>)*inv(x.3192))
+        z     = x.3183^(x.3184*x.3191*inv((x.3186*x.3192)))
+    
+    47. c1    = x.3183^(x.3184*inv((x.3185*x.3186)))
+        hidp_current
+              = hidp_current.1600
+        sk_s  = (x.3185*x.3191*inv((x.3184*x.3192)))
+        x     = (x.3185*x.3191*
+                 h(<hidp_current.1600, (x.3185*x.3191*inv((x.3184*x.3192)))>)*
+                 inv((x.3184*x.3192)))
+        z     = x.3183^(x.3191*inv((x.3186*x.3192)))
+    
+    48. c1    = x.3184^(x.3185*x.3186*inv((x.3187*x.3188)))
+        hidp_current
+              = hidp_current.1601
+        sk_s  = (x.3187*x.3193*inv((x.3185*x.3194)))
+        x     = (x.3187*x.3193*
+                 h(<hidp_current.1601, (x.3187*x.3193*inv((x.3185*x.3194)))>)*
+                 inv((x.3185*x.3194)))
+        z     = x.3184^(x.3186*x.3193*inv((x.3188*x.3194)))
+  */
+
+rule (modulo E) D_Recover_C2:
+   [ !DeviceData( pk_s, cert_d ), DirectM2( c5, c7, c8, ts2 ) ]
+  --[
+  Eq( h(<
+         <<<'D', decode_point((c7⊕h1(<c5^cert_d, ts2>)))>, c5>, c5^cert_d>, ts2>),
+      c8
+  )
+  ]->
+   [ DeviceReady( pk_s, decode_point((c7⊕h1(<c5^cert_d, ts2>))), ts2 ) ]
+
+  /*
+  rule (modulo AC) D_Recover_C2:
+     [ !DeviceData( pk_s, cert_d ), DirectM2( c5, c7, c8, ts2 ) ]
+    --[ Eq( h(<<<<'D', z>, c5>, z.1>, ts2>), c8 ) ]->
+     [ DeviceReady( pk_s, z, ts2 ) ]
+    variants (modulo AC)
+      1. c5    = c5.11
+         c7    = c7.12
+         cert_d
+               = cert_d.14
+         ts2   = ts2.16
+         z     = decode_point((c7.12⊕h1(<c5.11^cert_d.14, ts2.16>)))
+         z.1   = c5.11^cert_d.14
+    
+      2. c5    = c5.11
+         c7    = c7.12
+         cert_d
+               = one
+         ts2   = ts2.16
+         z     = decode_point((c7.12⊕h1(<c5.11, ts2.16>)))
+         z.1   = c5.11
+    
+      3. c5    = c5.11
+         c7    = zero
+         cert_d
+               = cert_d.14
+         ts2   = ts2.16
+         z     = decode_point(h1(<c5.11^cert_d.14, ts2.16>))
+         z.1   = c5.11^cert_d.14
+    
+      4. c5    = c5.11
+         c7    = zero
+         cert_d
+               = one
+         ts2   = ts2.16
+         z     = decode_point(h1(<c5.11, ts2.16>))
+         z.1   = c5.11
+    
+      5. c5    = c5.12
+         c7    = h1(<c5.12, ts2.17>)
+         cert_d
+               = one
+         ts2   = ts2.17
+         z     = decode_point(zero)
+         z.1   = c5.12
+    
+      6. c5    = c5.13
+         c7    = h1(<c5.13^cert_d.16, ts2.18>)
+         cert_d
+               = cert_d.16
+         ts2   = ts2.18
+         z     = decode_point(zero)
+         z.1   = c5.13^cert_d.16
+    
+      7. c5    = c5.13
+         c7    = (x.23⊕h1(<c5.13, ts2.18>))
+         cert_d
+               = one
+         ts2   = ts2.18
+         z     = decode_point(x.23)
+         z.1   = c5.13
+    
+      8. c5    = c5.13
+         c7    = (encode_point(z.19)⊕h1(<c5.13, ts2.18>))
+         cert_d
+               = one
+         ts2   = ts2.18
+         z     = z.19
+         z.1   = c5.13
+    
+      9. c5    = c5.14
+         c7    = (x.24⊕h1(<c5.14^cert_d.17, ts2.19>))
+         cert_d
+               = cert_d.17
+         ts2   = ts2.19
+         z     = decode_point(x.24)
+         z.1   = c5.14^cert_d.17
+    
+     10. c5    = c5.14
+         c7    = (encode_point(z.20)⊕h1(<c5.14^cert_d.17, ts2.19>))
+         cert_d
+               = cert_d.17
+         ts2   = ts2.19
+         z     = z.20
+         z.1   = c5.14^cert_d.17
+    
+     11. c5    = DH_neutral
+         c7    = c7.11
+         ts2   = ts2.15
+         z     = decode_point((c7.11⊕h1(<DH_neutral, ts2.15>)))
+         z.1   = DH_neutral
+    
+     12. c5    = DH_neutral
+         c7    = h1(<DH_neutral, ts2.11>)
+         ts2   = ts2.11
+         z     = decode_point(zero)
+         z.1   = DH_neutral
+    
+     13. c5    = DH_neutral
+         c7    = zero
+         ts2   = ts2.11
+         z     = decode_point(h1(<DH_neutral, ts2.11>))
+         z.1   = DH_neutral
+    
+     14. c5    = DH_neutral
+         c7    = (x.16⊕h1(<DH_neutral, ts2.12>))
+         ts2   = ts2.12
+         z     = decode_point(x.16)
+         z.1   = DH_neutral
+    
+     15. c5    = DH_neutral
+         c7    = (encode_point(z.13)⊕h1(<DH_neutral, ts2.12>))
+         ts2   = ts2.12
+         z     = z.13
+         z.1   = DH_neutral
+    
+     16. c5    = z.16^x.18
+         c7    = h1(<z.16, ts2.13>)
+         cert_d
+               = inv(x.18)
+         ts2   = ts2.13
+         z     = decode_point(zero)
+         z.1   = z.16
+    
+     17. c5    = z.16^x.18
+         c7    = zero
+         cert_d
+               = inv(x.18)
+         ts2   = ts2.13
+         z     = decode_point(h1(<z.16, ts2.13>))
+         z.1   = z.16
+    
+     18. c5    = z.17^x.19
+         c7    = (x.20⊕h1(<z.17, ts2.14>))
+         cert_d
+               = inv(x.19)
+         ts2   = ts2.14
+         z     = decode_point(x.20)
+         z.1   = z.17
+    
+     19. c5    = z.17^x.19
+         c7    = (encode_point(z.15)⊕h1(<z.17, ts2.14>))
+         cert_d
+               = inv(x.19)
+         ts2   = ts2.14
+         z     = z.15
+         z.1   = z.17
+    
+     20. c5    = z.17^(x.19*inv(x.20))
+         c7    = h1(<z.17, ts2.14>)
+         cert_d
+               = (x.20*inv(x.19))
+         ts2   = ts2.14
+         z     = decode_point(zero)
+         z.1   = z.17
+    
+     21. c5    = z.17^(x.19*inv(x.20))
+         c7    = zero
+         cert_d
+               = (x.20*inv(x.19))
+         ts2   = ts2.14
+         z     = decode_point(h1(<z.17, ts2.14>))
+         z.1   = z.17
+    
+     22. c5    = x.18^x.19
+         c7    = h1(<x.18^x.20, ts2.14>)
+         cert_d
+               = (x.20*inv(x.19))
+         ts2   = ts2.14
+         z     = decode_point(zero)
+         z.1   = x.18^x.20
+    
+     23. c5    = x.18^x.19
+         c7    = h1(<x.18^inv(x.20), ts2.14>)
+         cert_d
+               = inv((x.19*x.20))
+         ts2   = ts2.14
+         z     = decode_point(zero)
+         z.1   = x.18^inv(x.20)
+    
+     24. c5    = x.18^inv(x.19)
+         c7    = h1(<x.18^x.20, ts2.14>)
+         cert_d
+               = (x.19*x.20)
+         ts2   = ts2.14
+         z     = decode_point(zero)
+         z.1   = x.18^x.20
+    
+     25. c5    = x.18^inv(x.19)
+         c7    = h1(<x.18^inv((x.19*x.20)), ts2.14>)
+         cert_d
+               = inv(x.20)
+         ts2   = ts2.14
+         z     = decode_point(zero)
+         z.1   = x.18^inv((x.19*x.20))
+    
+     26. c5    = x.18^(x.19*x.20)
+         c7    = h1(<x.18^x.20, ts2.14>)
+         cert_d
+               = inv(x.19)
+         ts2   = ts2.14
+         z     = decode_point(zero)
+         z.1   = x.18^x.20
+    
+     27. c5    = x.18^(x.19*x.20)
+         c7    = zero
+         cert_d
+               = inv(x.19)
+         ts2   = ts2.14
+         z     = decode_point(h1(<x.18^x.20, ts2.14>))
+         z.1   = x.18^x.20
+    
+     28. c5    = z.18^inv(cert_d.13)
+         c7    = h1(<z.18, ts2.15>)
+         cert_d
+               = cert_d.13
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = z.18
+    
+     29. c5    = z.18^inv(cert_d.13)
+         c7    = zero
+         cert_d
+               = cert_d.13
+         ts2   = ts2.15
+         z     = decode_point(h1(<z.18, ts2.15>))
+         z.1   = z.18
+    
+     30. c5    = z.18^(x.20*inv(x.21))
+         c7    = (x.22⊕h1(<z.18, ts2.15>))
+         cert_d
+               = (x.21*inv(x.20))
+         ts2   = ts2.15
+         z     = decode_point(x.22)
+         z.1   = z.18
+    
+     31. c5    = z.18^(x.20*inv(x.21))
+         c7    = (encode_point(z.16)⊕h1(<z.18, ts2.15>))
+         cert_d
+               = (x.21*inv(x.20))
+         ts2   = ts2.15
+         z     = z.16
+         z.1   = z.18
+    
+     32. c5    = x.19^x.20
+         c7    = h1(<x.19^(x.21*inv(x.22)), ts2.15>)
+         cert_d
+               = (x.21*inv((x.20*x.22)))
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = x.19^(x.21*inv(x.22))
+    
+     33. c5    = x.19^x.20
+         c7    = zero
+         cert_d
+               = cert_d.13
+         ts2   = ts2.15
+         z     = decode_point(h1(<x.19^(cert_d.13*x.20), ts2.15>))
+         z.1   = x.19^(cert_d.13*x.20)
+    
+     34. c5    = x.19^x.20
+         c7    = zero
+         cert_d
+               = inv((x.20*x.22))
+         ts2   = ts2.15
+         z     = decode_point(h1(<x.19^inv(x.22), ts2.15>))
+         z.1   = x.19^inv(x.22)
+    
+     35. c5    = x.19^x.20
+         c7    = zero
+         cert_d
+               = (x.22*inv(x.20))
+         ts2   = ts2.15
+         z     = decode_point(h1(<x.19^x.22, ts2.15>))
+         z.1   = x.19^x.22
+    
+     36. c5    = x.19^x.20
+         c7    = (x.21⊕h1(<x.19^x.22, ts2.15>))
+         cert_d
+               = (x.22*inv(x.20))
+         ts2   = ts2.15
+         z     = decode_point(x.21)
+         z.1   = x.19^x.22
+    
+     37. c5    = x.19^x.20
+         c7    = (x.21⊕h1(<x.19^inv(x.22), ts2.15>))
+         cert_d
+               = inv((x.20*x.22))
+         ts2   = ts2.15
+         z     = decode_point(x.21)
+         z.1   = x.19^inv(x.22)
+    
+     38. c5    = x.19^x.20
+         c7    = (encode_point(z.16)⊕h1(<x.19^x.22, ts2.15>))
+         cert_d
+               = (x.22*inv(x.20))
+         ts2   = ts2.15
+         z     = z.16
+         z.1   = x.19^x.22
+    
+     39. c5    = x.19^x.20
+         c7    = (encode_point(z.16)⊕h1(<x.19^inv(x.22), ts2.15>))
+         cert_d
+               = inv((x.20*x.22))
+         ts2   = ts2.15
+         z     = z.16
+         z.1   = x.19^inv(x.22)
+    
+     40. c5    = x.19^inv(x.20)
+         c7    = h1(<x.19^(x.21*inv((x.20*x.22))), ts2.15>)
+         cert_d
+               = (x.21*inv(x.22))
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = x.19^(x.21*inv((x.20*x.22)))
+    
+     41. c5    = x.19^inv(x.20)
+         c7    = zero
+         cert_d
+               = inv(x.22)
+         ts2   = ts2.15
+         z     = decode_point(h1(<x.19^inv((x.20*x.22)), ts2.15>))
+         z.1   = x.19^inv((x.20*x.22))
+    
+     42. c5    = x.19^inv(x.20)
+         c7    = zero
+         cert_d
+               = (x.20*x.22)
+         ts2   = ts2.15
+         z     = decode_point(h1(<x.19^x.22, ts2.15>))
+         z.1   = x.19^x.22
+    
+     43. c5    = x.19^inv(x.20)
+         c7    = (x.21⊕h1(<x.19^x.22, ts2.15>))
+         cert_d
+               = (x.20*x.22)
+         ts2   = ts2.15
+         z     = decode_point(x.21)
+         z.1   = x.19^x.22
+    
+     44. c5    = x.19^inv(x.20)
+         c7    = (x.21⊕h1(<x.19^inv((x.20*x.22)), ts2.15>))
+         cert_d
+               = inv(x.22)
+         ts2   = ts2.15
+         z     = decode_point(x.21)
+         z.1   = x.19^inv((x.20*x.22))
+    
+     45. c5    = x.19^inv(x.20)
+         c7    = (encode_point(z.16)⊕h1(<x.19^x.22, ts2.15>))
+         cert_d
+               = (x.20*x.22)
+         ts2   = ts2.15
+         z     = z.16
+         z.1   = x.19^x.22
+    
+     46. c5    = x.19^inv(x.20)
+         c7    = (encode_point(z.16)⊕h1(<x.19^inv((x.20*x.22)), ts2.15>))
+         cert_d
+               = inv(x.22)
+         ts2   = ts2.15
+         z     = z.16
+         z.1   = x.19^inv((x.20*x.22))
+    
+     47. c5    = x.19^inv((x.20*x.21))
+         c7    = h1(<x.19^inv((x.21*x.22)), ts2.15>)
+         cert_d
+               = (x.20*inv(x.22))
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = x.19^inv((x.21*x.22))
+    
+     48. c5    = x.19^inv((x.20*x.21))
+         c7    = h1(<x.19^(x.22*inv(x.21)), ts2.15>)
+         cert_d
+               = (x.20*x.22)
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = x.19^(x.22*inv(x.21))
+    
+     49. c5    = x.19^(x.20*x.21)
+         c7    = h1(<x.19^(x.21*x.22), ts2.15>)
+         cert_d
+               = (x.22*inv(x.20))
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = x.19^(x.21*x.22)
+    
+     50. c5    = x.19^(x.20*x.21)
+         c7    = h1(<x.19^(x.21*inv(x.22)), ts2.15>)
+         cert_d
+               = inv((x.20*x.22))
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = x.19^(x.21*inv(x.22))
+    
+     51. c5    = x.19^(x.20*x.21)
+         c7    = (x.22⊕h1(<x.19^x.21, ts2.15>))
+         cert_d
+               = inv(x.20)
+         ts2   = ts2.15
+         z     = decode_point(x.22)
+         z.1   = x.19^x.21
+    
+     52. c5    = x.19^(x.20*x.21)
+         c7    = (encode_point(z.16)⊕h1(<x.19^x.21, ts2.15>))
+         cert_d
+               = inv(x.20)
+         ts2   = ts2.15
+         z     = z.16
+         z.1   = x.19^x.21
+    
+     53. c5    = x.19^(x.20*x.21*inv(x.22))
+         c7    = h1(<x.19^x.21, ts2.15>)
+         cert_d
+               = (x.22*inv(x.20))
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = x.19^x.21
+    
+     54. c5    = x.19^(x.20*x.21*inv(x.22))
+         c7    = zero
+         cert_d
+               = (x.22*inv(x.20))
+         ts2   = ts2.15
+         z     = decode_point(h1(<x.19^x.21, ts2.15>))
+         z.1   = x.19^x.21
+    
+     55. c5    = x.19^(x.20*inv(x.21))
+         c7    = h1(<x.19^x.22, ts2.15>)
+         cert_d
+               = (x.21*x.22*inv(x.20))
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = x.19^x.22
+    
+     56. c5    = x.19^(x.20*inv(x.21))
+         c7    = h1(<x.19^inv(x.22), ts2.15>)
+         cert_d
+               = (x.21*inv((x.20*x.22)))
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = x.19^inv(x.22)
+    
+     57. c5    = x.19^(x.20*inv(x.21))
+         c7    = h1(<x.19^inv((x.21*x.22)), ts2.15>)
+         cert_d
+               = inv((x.20*x.22))
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = x.19^inv((x.21*x.22))
+    
+     58. c5    = x.19^(x.20*inv(x.21))
+         c7    = h1(<x.19^(x.20*x.22), ts2.15>)
+         cert_d
+               = (x.21*x.22)
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = x.19^(x.20*x.22)
+    
+     59. c5    = x.19^(x.20*inv(x.21))
+         c7    = h1(<x.19^(x.20*inv((x.21*x.22))), ts2.15>)
+         cert_d
+               = inv(x.22)
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = x.19^(x.20*inv((x.21*x.22)))
+    
+     60. c5    = x.19^(x.20*inv((x.21*x.22)))
+         c7    = h1(<x.19^inv(x.22), ts2.15>)
+         cert_d
+               = (x.21*inv(x.20))
+         ts2   = ts2.15
+         z     = decode_point(zero)
+         z.1   = x.19^inv(x.22)
+    
+     61. c5    = x.19^(x.20*inv((x.21*x.22)))
+         c7    = zero
+         cert_d
+               = (x.21*inv(x.20))
+         ts2   = ts2.15
+         z     = decode_point(h1(<x.19^inv(x.22), ts2.15>))
+         z.1   = x.19^inv(x.22)
+    
+     62. c5    = z.19^inv(cert_d.14)
+         c7    = (x.22⊕h1(<z.19, ts2.16>))
+         cert_d
+               = cert_d.14
+         ts2   = ts2.16
+         z     = decode_point(x.22)
+         z.1   = z.19
+    
+     63. c5    = z.19^inv(cert_d.14)
+         c7    = (encode_point(z.17)⊕h1(<z.19, ts2.16>))
+         cert_d
+               = cert_d.14
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = z.19
+    
+     64. c5    = x.20^x.21
+         c7    = h1(<x.20^(cert_d.14*x.21), ts2.16>)
+         cert_d
+               = cert_d.14
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^(cert_d.14*x.21)
+    
+     65. c5    = x.20^x.21
+         c7    = zero
+         cert_d
+               = (x.23*inv((x.21*x.24)))
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^(x.23*inv(x.24)), ts2.16>))
+         z.1   = x.20^(x.23*inv(x.24))
+    
+     66. c5    = x.20^x.21
+         c7    = (x.22⊕h1(<x.20^(x.23*inv(x.24)), ts2.16>))
+         cert_d
+               = (x.23*inv((x.21*x.24)))
+         ts2   = ts2.16
+         z     = decode_point(x.22)
+         z.1   = x.20^(x.23*inv(x.24))
+    
+     67. c5    = x.20^x.21
+         c7    = (encode_point(z.17)⊕h1(<x.20^(x.23*inv(x.24)), ts2.16>))
+         cert_d
+               = (x.23*inv((x.21*x.24)))
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = x.20^(x.23*inv(x.24))
+    
+     68. c5    = x.20^inv(x.21)
+         c7    = zero
+         cert_d
+               = (x.23*inv(x.24))
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^(x.23*inv((x.21*x.24))), ts2.16>))
+         z.1   = x.20^(x.23*inv((x.21*x.24)))
+    
+     69. c5    = x.20^inv(x.21)
+         c7    = (x.22⊕h1(<x.20^(x.23*inv((x.21*x.24))), ts2.16>))
+         cert_d
+               = (x.23*inv(x.24))
+         ts2   = ts2.16
+         z     = decode_point(x.22)
+         z.1   = x.20^(x.23*inv((x.21*x.24)))
+    
+     70. c5    = x.20^inv(x.21)
+         c7    = (encode_point(z.17)⊕h1(<x.20^(x.23*inv((x.21*x.24))), ts2.16>))
+         cert_d
+               = (x.23*inv(x.24))
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = x.20^(x.23*inv((x.21*x.24)))
+    
+     71. c5    = x.20^inv((cert_d.14*x.22))
+         c7    = h1(<x.20^inv(x.22), ts2.16>)
+         cert_d
+               = cert_d.14
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^inv(x.22)
+    
+     72. c5    = x.20^inv((cert_d.14*x.22))
+         c7    = zero
+         cert_d
+               = cert_d.14
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^inv(x.22), ts2.16>))
+         z.1   = x.20^inv(x.22)
+    
+     73. c5    = x.20^inv((x.21*x.22))
+         c7    = h1(<x.20^(x.23*inv((x.22*x.24))), ts2.16>)
+         cert_d
+               = (x.21*x.23*inv(x.24))
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^(x.23*inv((x.22*x.24)))
+    
+     74. c5    = x.20^inv((x.21*x.22))
+         c7    = zero
+         cert_d
+               = (x.21*x.24)
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^(x.24*inv(x.22)), ts2.16>))
+         z.1   = x.20^(x.24*inv(x.22))
+    
+     75. c5    = x.20^inv((x.21*x.22))
+         c7    = zero
+         cert_d
+               = (x.21*inv(x.24))
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^inv((x.22*x.24)), ts2.16>))
+         z.1   = x.20^inv((x.22*x.24))
+    
+     76. c5    = x.20^inv((x.21*x.22))
+         c7    = (x.23⊕h1(<x.20^inv((x.22*x.24)), ts2.16>))
+         cert_d
+               = (x.21*inv(x.24))
+         ts2   = ts2.16
+         z     = decode_point(x.23)
+         z.1   = x.20^inv((x.22*x.24))
+    
+     77. c5    = x.20^inv((x.21*x.22))
+         c7    = (x.23⊕h1(<x.20^(x.24*inv(x.22)), ts2.16>))
+         cert_d
+               = (x.21*x.24)
+         ts2   = ts2.16
+         z     = decode_point(x.23)
+         z.1   = x.20^(x.24*inv(x.22))
+    
+     78. c5    = x.20^inv((x.21*x.22))
+         c7    = (encode_point(z.17)⊕h1(<x.20^inv((x.22*x.24)), ts2.16>))
+         cert_d
+               = (x.21*inv(x.24))
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = x.20^inv((x.22*x.24))
+    
+     79. c5    = x.20^inv((x.21*x.22))
+         c7    = (encode_point(z.17)⊕h1(<x.20^(x.24*inv(x.22)), ts2.16>))
+         cert_d
+               = (x.21*x.24)
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = x.20^(x.24*inv(x.22))
+    
+     80. c5    = x.20^(x.21*x.22)
+         c7    = h1(<x.20^(x.22*x.23*inv(x.24)), ts2.16>)
+         cert_d
+               = (x.23*inv((x.21*x.24)))
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^(x.22*x.23*inv(x.24))
+    
+     81. c5    = x.20^(x.21*x.22)
+         c7    = zero
+         cert_d
+               = inv((x.21*x.24))
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^(x.22*inv(x.24)), ts2.16>))
+         z.1   = x.20^(x.22*inv(x.24))
+    
+     82. c5    = x.20^(x.21*x.22)
+         c7    = zero
+         cert_d
+               = (x.24*inv(x.21))
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^(x.22*x.24), ts2.16>))
+         z.1   = x.20^(x.22*x.24)
+    
+     83. c5    = x.20^(x.21*x.22)
+         c7    = (x.23⊕h1(<x.20^(x.22*x.24), ts2.16>))
+         cert_d
+               = (x.24*inv(x.21))
+         ts2   = ts2.16
+         z     = decode_point(x.23)
+         z.1   = x.20^(x.22*x.24)
+    
+     84. c5    = x.20^(x.21*x.22)
+         c7    = (x.23⊕h1(<x.20^(x.22*inv(x.24)), ts2.16>))
+         cert_d
+               = inv((x.21*x.24))
+         ts2   = ts2.16
+         z     = decode_point(x.23)
+         z.1   = x.20^(x.22*inv(x.24))
+    
+     85. c5    = x.20^(x.21*x.22)
+         c7    = (encode_point(z.17)⊕h1(<x.20^(x.22*x.24), ts2.16>))
+         cert_d
+               = (x.24*inv(x.21))
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = x.20^(x.22*x.24)
+    
+     86. c5    = x.20^(x.21*x.22)
+         c7    = (encode_point(z.17)⊕h1(<x.20^(x.22*inv(x.24)), ts2.16>))
+         cert_d
+               = inv((x.21*x.24))
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = x.20^(x.22*inv(x.24))
+    
+     87. c5    = x.20^(x.21*x.22*inv(x.23))
+         c7    = h1(<x.20^(x.22*x.24), ts2.16>)
+         cert_d
+               = (x.23*x.24*inv(x.21))
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^(x.22*x.24)
+    
+     88. c5    = x.20^(x.21*x.22*inv(x.23))
+         c7    = h1(<x.20^(x.22*inv(x.24)), ts2.16>)
+         cert_d
+               = (x.23*inv((x.21*x.24)))
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^(x.22*inv(x.24))
+    
+     89. c5    = x.20^(x.21*x.22*inv(x.23))
+         c7    = h1(<x.20^(x.22*inv((x.23*x.24))), ts2.16>)
+         cert_d
+               = inv((x.21*x.24))
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^(x.22*inv((x.23*x.24)))
+    
+     90. c5    = x.20^(x.21*x.22*inv(x.23))
+         c7    = (x.24⊕h1(<x.20^x.22, ts2.16>))
+         cert_d
+               = (x.23*inv(x.21))
+         ts2   = ts2.16
+         z     = decode_point(x.24)
+         z.1   = x.20^x.22
+    
+     91. c5    = x.20^(x.21*x.22*inv(x.23))
+         c7    = (encode_point(z.17)⊕h1(<x.20^x.22, ts2.16>))
+         cert_d
+               = (x.23*inv(x.21))
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = x.20^x.22
+    
+     92. c5    = x.20^(x.21*x.22*inv((x.23*x.24)))
+         c7    = h1(<x.20^(x.22*inv(x.24)), ts2.16>)
+         cert_d
+               = (x.23*inv(x.21))
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^(x.22*inv(x.24))
+    
+     93. c5    = x.20^(x.21*x.22*inv((x.23*x.24)))
+         c7    = zero
+         cert_d
+               = (x.23*inv(x.21))
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^(x.22*inv(x.24)), ts2.16>))
+         z.1   = x.20^(x.22*inv(x.24))
+    
+     94. c5    = x.20^(x.21*inv(cert_d.14))
+         c7    = h1(<x.20^x.21, ts2.16>)
+         cert_d
+               = cert_d.14
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^x.21
+    
+     95. c5    = x.20^(x.21*inv(cert_d.14))
+         c7    = zero
+         cert_d
+               = cert_d.14
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^x.21, ts2.16>))
+         z.1   = x.20^x.21
+    
+     96. c5    = x.20^(x.21*inv(x.22))
+         c7    = h1(<x.20^(x.21*x.23*inv((x.22*x.24))), ts2.16>)
+         cert_d
+               = (x.23*inv(x.24))
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^(x.21*x.23*inv((x.22*x.24)))
+    
+     97. c5    = x.20^(x.21*inv(x.22))
+         c7    = h1(<x.20^(x.23*inv(x.24)), ts2.16>)
+         cert_d
+               = (x.22*x.23*inv((x.21*x.24)))
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^(x.23*inv(x.24))
+    
+     98. c5    = x.20^(x.21*inv(x.22))
+         c7    = h1(<x.20^(x.23*inv((x.22*x.24))), ts2.16>)
+         cert_d
+               = (x.23*inv((x.21*x.24)))
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^(x.23*inv((x.22*x.24)))
+    
+     99. c5    = x.20^(x.21*inv(x.22))
+         c7    = zero
+         cert_d
+               = inv(x.24)
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^(x.21*inv((x.22*x.24))), ts2.16>))
+         z.1   = x.20^(x.21*inv((x.22*x.24)))
+    
+    100. c5    = x.20^(x.21*inv(x.22))
+         c7    = zero
+         cert_d
+               = inv((x.21*x.24))
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^inv((x.22*x.24)), ts2.16>))
+         z.1   = x.20^inv((x.22*x.24))
+    
+    101. c5    = x.20^(x.21*inv(x.22))
+         c7    = zero
+         cert_d
+               = (x.22*x.24)
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^(x.21*x.24), ts2.16>))
+         z.1   = x.20^(x.21*x.24)
+    
+    102. c5    = x.20^(x.21*inv(x.22))
+         c7    = zero
+         cert_d
+               = (x.22*x.24*inv(x.21))
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^x.24, ts2.16>))
+         z.1   = x.20^x.24
+    
+    103. c5    = x.20^(x.21*inv(x.22))
+         c7    = zero
+         cert_d
+               = (x.22*inv((x.21*x.24)))
+         ts2   = ts2.16
+         z     = decode_point(h1(<x.20^inv(x.24), ts2.16>))
+         z.1   = x.20^inv(x.24)
+    
+    104. c5    = x.20^(x.21*inv(x.22))
+         c7    = (x.23⊕h1(<x.20^x.24, ts2.16>))
+         cert_d
+               = (x.22*x.24*inv(x.21))
+         ts2   = ts2.16
+         z     = decode_point(x.23)
+         z.1   = x.20^x.24
+    
+    105. c5    = x.20^(x.21*inv(x.22))
+         c7    = (x.23⊕h1(<x.20^inv(x.24), ts2.16>))
+         cert_d
+               = (x.22*inv((x.21*x.24)))
+         ts2   = ts2.16
+         z     = decode_point(x.23)
+         z.1   = x.20^inv(x.24)
+    
+    106. c5    = x.20^(x.21*inv(x.22))
+         c7    = (x.23⊕h1(<x.20^inv((x.22*x.24)), ts2.16>))
+         cert_d
+               = inv((x.21*x.24))
+         ts2   = ts2.16
+         z     = decode_point(x.23)
+         z.1   = x.20^inv((x.22*x.24))
+    
+    107. c5    = x.20^(x.21*inv(x.22))
+         c7    = (x.23⊕h1(<x.20^(x.21*x.24), ts2.16>))
+         cert_d
+               = (x.22*x.24)
+         ts2   = ts2.16
+         z     = decode_point(x.23)
+         z.1   = x.20^(x.21*x.24)
+    
+    108. c5    = x.20^(x.21*inv(x.22))
+         c7    = (x.23⊕h1(<x.20^(x.21*inv((x.22*x.24))), ts2.16>))
+         cert_d
+               = inv(x.24)
+         ts2   = ts2.16
+         z     = decode_point(x.23)
+         z.1   = x.20^(x.21*inv((x.22*x.24)))
+    
+    109. c5    = x.20^(x.21*inv(x.22))
+         c7    = (encode_point(z.17)⊕h1(<x.20^x.24, ts2.16>))
+         cert_d
+               = (x.22*x.24*inv(x.21))
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = x.20^x.24
+    
+    110. c5    = x.20^(x.21*inv(x.22))
+         c7    = (encode_point(z.17)⊕h1(<x.20^inv(x.24), ts2.16>))
+         cert_d
+               = (x.22*inv((x.21*x.24)))
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = x.20^inv(x.24)
+    
+    111. c5    = x.20^(x.21*inv(x.22))
+         c7    = (encode_point(z.17)⊕h1(<x.20^inv((x.22*x.24)), ts2.16>))
+         cert_d
+               = inv((x.21*x.24))
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = x.20^inv((x.22*x.24))
+    
+    112. c5    = x.20^(x.21*inv(x.22))
+         c7    = (encode_point(z.17)⊕h1(<x.20^(x.21*x.24), ts2.16>))
+         cert_d
+               = (x.22*x.24)
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = x.20^(x.21*x.24)
+    
+    113. c5    = x.20^(x.21*inv(x.22))
+         c7    = (encode_point(z.17)⊕h1(<x.20^(x.21*inv((x.22*x.24))), ts2.16>))
+         cert_d
+               = inv(x.24)
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = x.20^(x.21*inv((x.22*x.24)))
+    
+    114. c5    = x.20^(x.21*inv((x.22*x.23)))
+         c7    = h1(<x.20^inv((x.23*x.24)), ts2.16>)
+         cert_d
+               = (x.22*inv((x.21*x.24)))
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^inv((x.23*x.24))
+    
+    115. c5    = x.20^(x.21*inv((x.22*x.23)))
+         c7    = h1(<x.20^(x.21*x.24*inv(x.23)), ts2.16>)
+         cert_d
+               = (x.22*x.24)
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^(x.21*x.24*inv(x.23))
+    
+    116. c5    = x.20^(x.21*inv((x.22*x.23)))
+         c7    = h1(<x.20^(x.21*inv((x.23*x.24))), ts2.16>)
+         cert_d
+               = (x.22*inv(x.24))
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^(x.21*inv((x.23*x.24)))
+    
+    117. c5    = x.20^(x.21*inv((x.22*x.23)))
+         c7    = h1(<x.20^(x.24*inv(x.23)), ts2.16>)
+         cert_d
+               = (x.22*x.24*inv(x.21))
+         ts2   = ts2.16
+         z     = decode_point(zero)
+         z.1   = x.20^(x.24*inv(x.23))
+    
+    118. c5    = x.20^(x.21*inv((x.22*x.23)))
+         c7    = (x.24⊕h1(<x.20^inv(x.23), ts2.16>))
+         cert_d
+               = (x.22*inv(x.21))
+         ts2   = ts2.16
+         z     = decode_point(x.24)
+         z.1   = x.20^inv(x.23)
+    
+    119. c5    = x.20^(x.21*inv((x.22*x.23)))
+         c7    = (encode_point(z.17)⊕h1(<x.20^inv(x.23), ts2.16>))
+         cert_d
+               = (x.22*inv(x.21))
+         ts2   = ts2.16
+         z     = z.17
+         z.1   = x.20^inv(x.23)
+    
+    120. c5    = z.20^x.22
+         c7    = c7.13
+         cert_d
+               = inv(x.22)
+         ts2   = ts2.17
+         z     = decode_point((c7.13⊕h1(<z.20, ts2.17>)))
+         z.1   = z.20
+    
+    121. c5    = z.20^inv(cert_d.15)
+         c7    = c7.13
+         cert_d
+               = cert_d.15
+         ts2   = ts2.17
+         z     = decode_point((c7.13⊕h1(<z.20, ts2.17>)))
+         z.1   = z.20
+    
+    122. c5    = x.21^x.22
+         c7    = c7.13
+         cert_d
+               = cert_d.15
+         ts2   = ts2.17
+         z     = decode_point((c7.13⊕h1(<x.21^(cert_d.15*x.22), ts2.17>)))
+         z.1   = x.21^(cert_d.15*x.22)
+    
+    123. c5    = x.21^x.22
+         c7    = (x.23⊕h1(<x.21^(cert_d.15*x.22), ts2.17>))
+         cert_d
+               = cert_d.15
+         ts2   = ts2.17
+         z     = decode_point(x.23)
+         z.1   = x.21^(cert_d.15*x.22)
+    
+    124. c5    = x.21^x.22
+         c7    = (encode_point(z.18)⊕h1(<x.21^(cert_d.15*x.22), ts2.17>))
+         cert_d
+               = cert_d.15
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^(cert_d.15*x.22)
+    
+    125. c5    = x.21^inv((cert_d.15*x.23))
+         c7    = (x.24⊕h1(<x.21^inv(x.23), ts2.17>))
+         cert_d
+               = cert_d.15
+         ts2   = ts2.17
+         z     = decode_point(x.24)
+         z.1   = x.21^inv(x.23)
+    
+    126. c5    = x.21^inv((cert_d.15*x.23))
+         c7    = (encode_point(z.18)⊕h1(<x.21^inv(x.23), ts2.17>))
+         cert_d
+               = cert_d.15
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^inv(x.23)
+    
+    127. c5    = x.21^inv((x.22*x.23))
+         c7    = zero
+         cert_d
+               = (x.22*x.25*inv(x.26))
+         ts2   = ts2.17
+         z     = decode_point(h1(<x.21^(x.25*inv((x.23*x.26))), ts2.17>))
+         z.1   = x.21^(x.25*inv((x.23*x.26)))
+    
+    128. c5    = x.21^inv((x.22*x.23))
+         c7    = (x.24⊕h1(<x.21^(x.25*inv((x.23*x.26))), ts2.17>))
+         cert_d
+               = (x.22*x.25*inv(x.26))
+         ts2   = ts2.17
+         z     = decode_point(x.24)
+         z.1   = x.21^(x.25*inv((x.23*x.26)))
+    
+    129. c5    = x.21^inv((x.22*x.23))
+         c7    = (encode_point(z.18)⊕h1(<x.21^(x.25*inv((x.23*x.26))), ts2.17>))
+         cert_d
+               = (x.22*x.25*inv(x.26))
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^(x.25*inv((x.23*x.26)))
+    
+    130. c5    = x.21^(x.22*x.23)
+         c7    = zero
+         cert_d
+               = (x.25*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(h1(<x.21^(x.23*x.25*inv(x.26)), ts2.17>))
+         z.1   = x.21^(x.23*x.25*inv(x.26))
+    
+    131. c5    = x.21^(x.22*x.23)
+         c7    = (x.24⊕h1(<x.21^(x.23*x.25*inv(x.26)), ts2.17>))
+         cert_d
+               = (x.25*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(x.24)
+         z.1   = x.21^(x.23*x.25*inv(x.26))
+    
+    132. c5    = x.21^(x.22*x.23)
+         c7    = (encode_point(z.18)⊕h1(<x.21^(x.23*x.25*inv(x.26)), ts2.17>))
+         cert_d
+               = (x.25*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^(x.23*x.25*inv(x.26))
+    
+    133. c5    = x.21^(x.22*x.23*inv(x.24))
+         c7    = h1(<x.21^(x.23*x.25*inv(x.26)), ts2.17>)
+         cert_d
+               = (x.24*x.25*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(zero)
+         z.1   = x.21^(x.23*x.25*inv(x.26))
+    
+    134. c5    = x.21^(x.22*x.23*inv(x.24))
+         c7    = h1(<x.21^(x.23*x.25*inv((x.24*x.26))), ts2.17>)
+         cert_d
+               = (x.25*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(zero)
+         z.1   = x.21^(x.23*x.25*inv((x.24*x.26)))
+    
+    135. c5    = x.21^(x.22*x.23*inv(x.24))
+         c7    = zero
+         cert_d
+               = inv((x.22*x.26))
+         ts2   = ts2.17
+         z     = decode_point(h1(<x.21^(x.23*inv((x.24*x.26))), ts2.17>))
+         z.1   = x.21^(x.23*inv((x.24*x.26)))
+    
+    136. c5    = x.21^(x.22*x.23*inv(x.24))
+         c7    = zero
+         cert_d
+               = (x.24*x.26*inv(x.22))
+         ts2   = ts2.17
+         z     = decode_point(h1(<x.21^(x.23*x.26), ts2.17>))
+         z.1   = x.21^(x.23*x.26)
+    
+    137. c5    = x.21^(x.22*x.23*inv(x.24))
+         c7    = zero
+         cert_d
+               = (x.24*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(h1(<x.21^(x.23*inv(x.26)), ts2.17>))
+         z.1   = x.21^(x.23*inv(x.26))
+    
+    138. c5    = x.21^(x.22*x.23*inv(x.24))
+         c7    = (x.25⊕h1(<x.21^(x.23*x.26), ts2.17>))
+         cert_d
+               = (x.24*x.26*inv(x.22))
+         ts2   = ts2.17
+         z     = decode_point(x.25)
+         z.1   = x.21^(x.23*x.26)
+    
+    139. c5    = x.21^(x.22*x.23*inv(x.24))
+         c7    = (x.25⊕h1(<x.21^(x.23*inv(x.26)), ts2.17>))
+         cert_d
+               = (x.24*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(x.25)
+         z.1   = x.21^(x.23*inv(x.26))
+    
+    140. c5    = x.21^(x.22*x.23*inv(x.24))
+         c7    = (x.25⊕h1(<x.21^(x.23*inv((x.24*x.26))), ts2.17>))
+         cert_d
+               = inv((x.22*x.26))
+         ts2   = ts2.17
+         z     = decode_point(x.25)
+         z.1   = x.21^(x.23*inv((x.24*x.26)))
+    
+    141. c5    = x.21^(x.22*x.23*inv(x.24))
+         c7    = (encode_point(z.18)⊕h1(<x.21^(x.23*x.26), ts2.17>))
+         cert_d
+               = (x.24*x.26*inv(x.22))
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^(x.23*x.26)
+    
+    142. c5    = x.21^(x.22*x.23*inv(x.24))
+         c7    = (encode_point(z.18)⊕h1(<x.21^(x.23*inv(x.26)), ts2.17>))
+         cert_d
+               = (x.24*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^(x.23*inv(x.26))
+    
+    143. c5    = x.21^(x.22*x.23*inv(x.24))
+         c7    = (encode_point(z.18)⊕h1(<x.21^(x.23*inv((x.24*x.26))), ts2.17>))
+         cert_d
+               = inv((x.22*x.26))
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^(x.23*inv((x.24*x.26)))
+    
+    144. c5    = x.21^(x.22*x.23*inv((x.24*x.25)))
+         c7    = h1(<x.21^(x.23*x.26*inv(x.25)), ts2.17>)
+         cert_d
+               = (x.24*x.26*inv(x.22))
+         ts2   = ts2.17
+         z     = decode_point(zero)
+         z.1   = x.21^(x.23*x.26*inv(x.25))
+    
+    145. c5    = x.21^(x.22*x.23*inv((x.24*x.25)))
+         c7    = h1(<x.21^(x.23*inv((x.25*x.26))), ts2.17>)
+         cert_d
+               = (x.24*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(zero)
+         z.1   = x.21^(x.23*inv((x.25*x.26)))
+    
+    146. c5    = x.21^(x.22*x.23*inv((x.24*x.25)))
+         c7    = (x.26⊕h1(<x.21^(x.23*inv(x.25)), ts2.17>))
+         cert_d
+               = (x.24*inv(x.22))
+         ts2   = ts2.17
+         z     = decode_point(x.26)
+         z.1   = x.21^(x.23*inv(x.25))
+    
+    147. c5    = x.21^(x.22*x.23*inv((x.24*x.25)))
+         c7    = (encode_point(z.18)⊕h1(<x.21^(x.23*inv(x.25)), ts2.17>))
+         cert_d
+               = (x.24*inv(x.22))
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^(x.23*inv(x.25))
+    
+    148. c5    = x.21^(x.22*inv(cert_d.15))
+         c7    = (x.24⊕h1(<x.21^x.22, ts2.17>))
+         cert_d
+               = cert_d.15
+         ts2   = ts2.17
+         z     = decode_point(x.24)
+         z.1   = x.21^x.22
+    
+    149. c5    = x.21^(x.22*inv(cert_d.15))
+         c7    = (encode_point(z.18)⊕h1(<x.21^x.22, ts2.17>))
+         cert_d
+               = cert_d.15
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^x.22
+    
+    150. c5    = x.21^(x.22*inv(x.23))
+         c7    = zero
+         cert_d
+               = (x.23*x.25*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(h1(<x.21^(x.25*inv(x.26)), ts2.17>))
+         z.1   = x.21^(x.25*inv(x.26))
+    
+    151. c5    = x.21^(x.22*inv(x.23))
+         c7    = zero
+         cert_d
+               = (x.25*inv(x.26))
+         ts2   = ts2.17
+         z     = decode_point(h1(<x.21^(x.22*x.25*inv((x.23*x.26))), ts2.17>))
+         z.1   = x.21^(x.22*x.25*inv((x.23*x.26)))
+    
+    152. c5    = x.21^(x.22*inv(x.23))
+         c7    = zero
+         cert_d
+               = (x.25*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(h1(<x.21^(x.25*inv((x.23*x.26))), ts2.17>))
+         z.1   = x.21^(x.25*inv((x.23*x.26)))
+    
+    153. c5    = x.21^(x.22*inv(x.23))
+         c7    = (x.24⊕h1(<x.21^(x.22*x.25*inv((x.23*x.26))), ts2.17>))
+         cert_d
+               = (x.25*inv(x.26))
+         ts2   = ts2.17
+         z     = decode_point(x.24)
+         z.1   = x.21^(x.22*x.25*inv((x.23*x.26)))
+    
+    154. c5    = x.21^(x.22*inv(x.23))
+         c7    = (x.24⊕h1(<x.21^(x.25*inv(x.26)), ts2.17>))
+         cert_d
+               = (x.23*x.25*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(x.24)
+         z.1   = x.21^(x.25*inv(x.26))
+    
+    155. c5    = x.21^(x.22*inv(x.23))
+         c7    = (x.24⊕h1(<x.21^(x.25*inv((x.23*x.26))), ts2.17>))
+         cert_d
+               = (x.25*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(x.24)
+         z.1   = x.21^(x.25*inv((x.23*x.26)))
+    
+    156. c5    = x.21^(x.22*inv(x.23))
+         c7    = (encode_point(z.18)⊕
+                  h1(<x.21^(x.22*x.25*inv((x.23*x.26))), ts2.17>))
+         cert_d
+               = (x.25*inv(x.26))
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^(x.22*x.25*inv((x.23*x.26)))
+    
+    157. c5    = x.21^(x.22*inv(x.23))
+         c7    = (encode_point(z.18)⊕h1(<x.21^(x.25*inv(x.26)), ts2.17>))
+         cert_d
+               = (x.23*x.25*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^(x.25*inv(x.26))
+    
+    158. c5    = x.21^(x.22*inv(x.23))
+         c7    = (encode_point(z.18)⊕h1(<x.21^(x.25*inv((x.23*x.26))), ts2.17>))
+         cert_d
+               = (x.25*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^(x.25*inv((x.23*x.26)))
+    
+    159. c5    = x.21^(x.22*inv((cert_d.15*x.24)))
+         c7    = h1(<x.21^(x.22*inv(x.24)), ts2.17>)
+         cert_d
+               = cert_d.15
+         ts2   = ts2.17
+         z     = decode_point(zero)
+         z.1   = x.21^(x.22*inv(x.24))
+    
+    160. c5    = x.21^(x.22*inv((cert_d.15*x.24)))
+         c7    = zero
+         cert_d
+               = cert_d.15
+         ts2   = ts2.17
+         z     = decode_point(h1(<x.21^(x.22*inv(x.24)), ts2.17>))
+         z.1   = x.21^(x.22*inv(x.24))
+    
+    161. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = h1(<x.21^(x.22*x.25*inv((x.24*x.26))), ts2.17>)
+         cert_d
+               = (x.23*x.25*inv(x.26))
+         ts2   = ts2.17
+         z     = decode_point(zero)
+         z.1   = x.21^(x.22*x.25*inv((x.24*x.26)))
+    
+    162. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = h1(<x.21^(x.25*inv((x.24*x.26))), ts2.17>)
+         cert_d
+               = (x.23*x.25*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(zero)
+         z.1   = x.21^(x.25*inv((x.24*x.26)))
+    
+    163. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = zero
+         cert_d
+               = (x.23*x.26)
+         ts2   = ts2.17
+         z     = decode_point(h1(<x.21^(x.22*x.26*inv(x.24)), ts2.17>))
+         z.1   = x.21^(x.22*x.26*inv(x.24))
+    
+    164. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = zero
+         cert_d
+               = (x.23*x.26*inv(x.22))
+         ts2   = ts2.17
+         z     = decode_point(h1(<x.21^(x.26*inv(x.24)), ts2.17>))
+         z.1   = x.21^(x.26*inv(x.24))
+    
+    165. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = zero
+         cert_d
+               = (x.23*inv(x.26))
+         ts2   = ts2.17
+         z     = decode_point(h1(<x.21^(x.22*inv((x.24*x.26))), ts2.17>))
+         z.1   = x.21^(x.22*inv((x.24*x.26)))
+    
+    166. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = zero
+         cert_d
+               = (x.23*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(h1(<x.21^inv((x.24*x.26)), ts2.17>))
+         z.1   = x.21^inv((x.24*x.26))
+    
+    167. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = (x.25⊕h1(<x.21^inv((x.24*x.26)), ts2.17>))
+         cert_d
+               = (x.23*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = decode_point(x.25)
+         z.1   = x.21^inv((x.24*x.26))
+    
+    168. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = (x.25⊕h1(<x.21^(x.22*x.26*inv(x.24)), ts2.17>))
+         cert_d
+               = (x.23*x.26)
+         ts2   = ts2.17
+         z     = decode_point(x.25)
+         z.1   = x.21^(x.22*x.26*inv(x.24))
+    
+    169. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = (x.25⊕h1(<x.21^(x.22*inv((x.24*x.26))), ts2.17>))
+         cert_d
+               = (x.23*inv(x.26))
+         ts2   = ts2.17
+         z     = decode_point(x.25)
+         z.1   = x.21^(x.22*inv((x.24*x.26)))
+    
+    170. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = (x.25⊕h1(<x.21^(x.26*inv(x.24)), ts2.17>))
+         cert_d
+               = (x.23*x.26*inv(x.22))
+         ts2   = ts2.17
+         z     = decode_point(x.25)
+         z.1   = x.21^(x.26*inv(x.24))
+    
+    171. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = (encode_point(z.18)⊕h1(<x.21^inv((x.24*x.26)), ts2.17>))
+         cert_d
+               = (x.23*inv((x.22*x.26)))
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^inv((x.24*x.26))
+    
+    172. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = (encode_point(z.18)⊕h1(<x.21^(x.22*x.26*inv(x.24)), ts2.17>))
+         cert_d
+               = (x.23*x.26)
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^(x.22*x.26*inv(x.24))
+    
+    173. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = (encode_point(z.18)⊕h1(<x.21^(x.22*inv((x.24*x.26))), ts2.17>))
+         cert_d
+               = (x.23*inv(x.26))
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^(x.22*inv((x.24*x.26)))
+    
+    174. c5    = x.21^(x.22*inv((x.23*x.24)))
+         c7    = (encode_point(z.18)⊕h1(<x.21^(x.26*inv(x.24)), ts2.17>))
+         cert_d
+               = (x.23*x.26*inv(x.22))
+         ts2   = ts2.17
+         z     = z.18
+         z.1   = x.21^(x.26*inv(x.24))
+    
+    175. c5    = z.21^(x.23*inv(x.24))
+         c7    = c7.14
+         cert_d
+               = (x.24*inv(x.23))
+         ts2   = ts2.18
+         z     = decode_point((c7.14⊕h1(<z.21, ts2.18>)))
+         z.1   = z.21
+    
+    176. c5    = x.22^inv((cert_d.16*x.24))
+         c7    = c7.14
+         cert_d
+               = cert_d.16
+         ts2   = ts2.18
+         z     = decode_point((c7.14⊕h1(<x.22^inv(x.24), ts2.18>)))
+         z.1   = x.22^inv(x.24)
+    
+    177. c5    = x.22^(x.23*x.24)
+         c7    = c7.14
+         cert_d
+               = inv(x.23)
+         ts2   = ts2.18
+         z     = decode_point((c7.14⊕h1(<x.22^x.24, ts2.18>)))
+         z.1   = x.22^x.24
+    
+    178. c5    = x.22^(x.23*x.24*inv(x.25))
+         c7    = zero
+         cert_d
+               = (x.25*x.27*inv((x.23*x.28)))
+         ts2   = ts2.18
+         z     = decode_point(h1(<x.22^(x.24*x.27*inv(x.28)), ts2.18>))
+         z.1   = x.22^(x.24*x.27*inv(x.28))
+    
+    179. c5    = x.22^(x.23*x.24*inv(x.25))
+         c7    = zero
+         cert_d
+               = (x.27*inv((x.23*x.28)))
+         ts2   = ts2.18
+         z     = decode_point(h1(<x.22^(x.24*x.27*inv((x.25*x.28))), ts2.18>))
+         z.1   = x.22^(x.24*x.27*inv((x.25*x.28)))
+    
+    180. c5    = x.22^(x.23*x.24*inv(x.25))
+         c7    = (x.26⊕h1(<x.22^(x.24*x.27*inv(x.28)), ts2.18>))
+         cert_d
+               = (x.25*x.27*inv((x.23*x.28)))
+         ts2   = ts2.18
+         z     = decode_point(x.26)
+         z.1   = x.22^(x.24*x.27*inv(x.28))
+    
+    181. c5    = x.22^(x.23*x.24*inv(x.25))
+         c7    = (x.26⊕h1(<x.22^(x.24*x.27*inv((x.25*x.28))), ts2.18>))
+         cert_d
+               = (x.27*inv((x.23*x.28)))
+         ts2   = ts2.18
+         z     = decode_point(x.26)
+         z.1   = x.22^(x.24*x.27*inv((x.25*x.28)))
+    
+    182. c5    = x.22^(x.23*x.24*inv(x.25))
+         c7    = (encode_point(z.19)⊕h1(<x.22^(x.24*x.27*inv(x.28)), ts2.18>))
+         cert_d
+               = (x.25*x.27*inv((x.23*x.28)))
+         ts2   = ts2.18
+         z     = z.19
+         z.1   = x.22^(x.24*x.27*inv(x.28))
+    
+    183. c5    = x.22^(x.23*x.24*inv(x.25))
+         c7    = (encode_point(z.19)⊕
+                  h1(<x.22^(x.24*x.27*inv((x.25*x.28))), ts2.18>))
+         cert_d
+               = (x.27*inv((x.23*x.28)))
+         ts2   = ts2.18
+         z     = z.19
+         z.1   = x.22^(x.24*x.27*inv((x.25*x.28)))
+    
+    184. c5    = x.22^(x.23*x.24*inv((x.25*x.26)))
+         c7    = h1(<x.22^(x.24*x.27*inv((x.26*x.28))), ts2.18>)
+         cert_d
+               = (x.25*x.27*inv((x.23*x.28)))
+         ts2   = ts2.18
+         z     = decode_point(zero)
+         z.1   = x.22^(x.24*x.27*inv((x.26*x.28)))
+    
+    185. c5    = x.22^(x.23*x.24*inv((x.25*x.26)))
+         c7    = zero
+         cert_d
+               = (x.25*x.28*inv(x.23))
+         ts2   = ts2.18
+         z     = decode_point(h1(<x.22^(x.24*x.28*inv(x.26)), ts2.18>))
+         z.1   = x.22^(x.24*x.28*inv(x.26))
+    
+    186. c5    = x.22^(x.23*x.24*inv((x.25*x.26)))
+         c7    = zero
+         cert_d
+               = (x.25*inv((x.23*x.28)))
+         ts2   = ts2.18
+         z     = decode_point(h1(<x.22^(x.24*inv((x.26*x.28))), ts2.18>))
+         z.1   = x.22^(x.24*inv((x.26*x.28)))
+    
+    187. c5    = x.22^(x.23*x.24*inv((x.25*x.26)))
+         c7    = (x.27⊕h1(<x.22^(x.24*x.28*inv(x.26)), ts2.18>))
+         cert_d
+               = (x.25*x.28*inv(x.23))
+         ts2   = ts2.18
+         z     = decode_point(x.27)
+         z.1   = x.22^(x.24*x.28*inv(x.26))
+    
+    188. c5    = x.22^(x.23*x.24*inv((x.25*x.26)))
+         c7    = (x.27⊕h1(<x.22^(x.24*inv((x.26*x.28))), ts2.18>))
+         cert_d
+               = (x.25*inv((x.23*x.28)))
+         ts2   = ts2.18
+         z     = decode_point(x.27)
+         z.1   = x.22^(x.24*inv((x.26*x.28)))
+    
+    189. c5    = x.22^(x.23*x.24*inv((x.25*x.26)))
+         c7    = (encode_point(z.19)⊕h1(<x.22^(x.24*x.28*inv(x.26)), ts2.18>))
+         cert_d
+               = (x.25*x.28*inv(x.23))
+         ts2   = ts2.18
+         z     = z.19
+         z.1   = x.22^(x.24*x.28*inv(x.26))
+    
+    190. c5    = x.22^(x.23*x.24*inv((x.25*x.26)))
+         c7    = (encode_point(z.19)⊕h1(<x.22^(x.24*inv((x.26*x.28))), ts2.18>))
+         cert_d
+               = (x.25*inv((x.23*x.28)))
+         ts2   = ts2.18
+         z     = z.19
+         z.1   = x.22^(x.24*inv((x.26*x.28)))
+    
+    191. c5    = x.22^(x.23*inv(cert_d.16))
+         c7    = c7.14
+         cert_d
+               = cert_d.16
+         ts2   = ts2.18
+         z     = decode_point((c7.14⊕h1(<x.22^x.23, ts2.18>)))
+         z.1   = x.22^x.23
+    
+    192. c5    = x.22^(x.23*inv((cert_d.16*x.25)))
+         c7    = (x.26⊕h1(<x.22^(x.23*inv(x.25)), ts2.18>))
+         cert_d
+               = cert_d.16
+         ts2   = ts2.18
+         z     = decode_point(x.26)
+         z.1   = x.22^(x.23*inv(x.25))
+    
+    193. c5    = x.22^(x.23*inv((cert_d.16*x.25)))
+         c7    = (encode_point(z.19)⊕h1(<x.22^(x.23*inv(x.25)), ts2.18>))
+         cert_d
+               = cert_d.16
+         ts2   = ts2.18
+         z     = z.19
+         z.1   = x.22^(x.23*inv(x.25))
+    
+    194. c5    = x.22^(x.23*inv((x.24*x.25)))
+         c7    = zero
+         cert_d
+               = (x.24*x.27*inv(x.28))
+         ts2   = ts2.18
+         z     = decode_point(h1(<x.22^(x.23*x.27*inv((x.25*x.28))), ts2.18>))
+         z.1   = x.22^(x.23*x.27*inv((x.25*x.28)))
+    
+    195. c5    = x.22^(x.23*inv((x.24*x.25)))
+         c7    = zero
+         cert_d
+               = (x.24*x.27*inv((x.23*x.28)))
+         ts2   = ts2.18
+         z     = decode_point(h1(<x.22^(x.27*inv((x.25*x.28))), ts2.18>))
+         z.1   = x.22^(x.27*inv((x.25*x.28)))
+    
+    196. c5    = x.22^(x.23*inv((x.24*x.25)))
+         c7    = (x.26⊕h1(<x.22^(x.23*x.27*inv((x.25*x.28))), ts2.18>))
+         cert_d
+               = (x.24*x.27*inv(x.28))
+         ts2   = ts2.18
+         z     = decode_point(x.26)
+         z.1   = x.22^(x.23*x.27*inv((x.25*x.28)))
+    
+    197. c5    = x.22^(x.23*inv((x.24*x.25)))
+         c7    = (x.26⊕h1(<x.22^(x.27*inv((x.25*x.28))), ts2.18>))
+         cert_d
+               = (x.24*x.27*inv((x.23*x.28)))
+         ts2   = ts2.18
+         z     = decode_point(x.26)
+         z.1   = x.22^(x.27*inv((x.25*x.28)))
+    
+    198. c5    = x.22^(x.23*inv((x.24*x.25)))
+         c7    = (encode_point(z.19)⊕
+                  h1(<x.22^(x.23*x.27*inv((x.25*x.28))), ts2.18>))
+         cert_d
+               = (x.24*x.27*inv(x.28))
+         ts2   = ts2.18
+         z     = z.19
+         z.1   = x.22^(x.23*x.27*inv((x.25*x.28)))
+    
+    199. c5    = x.22^(x.23*inv((x.24*x.25)))
+         c7    = (encode_point(z.19)⊕h1(<x.22^(x.27*inv((x.25*x.28))), ts2.18>))
+         cert_d
+               = (x.24*x.27*inv((x.23*x.28)))
+         ts2   = ts2.18
+         z     = z.19
+         z.1   = x.22^(x.27*inv((x.25*x.28)))
+    
+    200. c5    = x.23^(x.24*x.25*inv(x.26))
+         c7    = c7.15
+         cert_d
+               = (x.26*inv(x.24))
+         ts2   = ts2.19
+         z     = decode_point((c7.15⊕h1(<x.23^x.25, ts2.19>)))
+         z.1   = x.23^x.25
+    
+    201. c5    = x.23^(x.24*x.25*inv((x.26*x.27)))
+         c7    = zero
+         cert_d
+               = (x.26*x.29*inv((x.24*x.30)))
+         ts2   = ts2.19
+         z     = decode_point(h1(<x.23^(x.25*x.29*inv((x.27*x.30))), ts2.19>))
+         z.1   = x.23^(x.25*x.29*inv((x.27*x.30)))
+    
+    202. c5    = x.23^(x.24*x.25*inv((x.26*x.27)))
+         c7    = (x.28⊕h1(<x.23^(x.25*x.29*inv((x.27*x.30))), ts2.19>))
+         cert_d
+               = (x.26*x.29*inv((x.24*x.30)))
+         ts2   = ts2.19
+         z     = decode_point(x.28)
+         z.1   = x.23^(x.25*x.29*inv((x.27*x.30)))
+    
+    203. c5    = x.23^(x.24*x.25*inv((x.26*x.27)))
+         c7    = (encode_point(z.20)⊕
+                  h1(<x.23^(x.25*x.29*inv((x.27*x.30))), ts2.19>))
+         cert_d
+               = (x.26*x.29*inv((x.24*x.30)))
+         ts2   = ts2.19
+         z     = z.20
+         z.1   = x.23^(x.25*x.29*inv((x.27*x.30)))
+    
+    204. c5    = x.23^(x.24*inv((cert_d.17*x.26)))
+         c7    = c7.15
+         cert_d
+               = cert_d.17
+         ts2   = ts2.19
+         z     = decode_point((c7.15⊕h1(<x.23^(x.24*inv(x.26)), ts2.19>)))
+         z.1   = x.23^(x.24*inv(x.26))
+    
+    205. c5    = x.23^(x.24*inv((x.25*x.26)))
+         c7    = c7.15
+         cert_d
+               = (x.25*inv(x.24))
+         ts2   = ts2.19
+         z     = decode_point((c7.15⊕h1(<x.23^inv(x.26), ts2.19>)))
+         z.1   = x.23^inv(x.26)
+    
+    206. c5    = x.24^x.25
+         c7    = c7.16
+         cert_d
+               = inv((x.25*x.28))
+         ts2   = ts2.20
+         z     = decode_point((c7.16⊕h1(<x.24^inv(x.28), ts2.20>)))
+         z.1   = x.24^inv(x.28)
+    
+    207. c5    = x.24^x.25
+         c7    = c7.16
+         cert_d
+               = (x.28*inv(x.25))
+         ts2   = ts2.20
+         z     = decode_point((c7.16⊕h1(<x.24^x.28, ts2.20>)))
+         z.1   = x.24^x.28
+    
+    208. c5    = x.24^inv(x.25)
+         c7    = c7.16
+         cert_d
+               = inv(x.28)
+         ts2   = ts2.20
+         z     = decode_point((c7.16⊕h1(<x.24^inv((x.25*x.28)), ts2.20>)))
+         z.1   = x.24^inv((x.25*x.28))
+    
+    209. c5    = x.24^inv(x.25)
+         c7    = c7.16
+         cert_d
+               = (x.25*x.28)
+         ts2   = ts2.20
+         z     = decode_point((c7.16⊕h1(<x.24^x.28, ts2.20>)))
+         z.1   = x.24^x.28
+    
+    210. c5    = x.24^(x.25*x.26*inv((x.27*x.28)))
+         c7    = c7.16
+         cert_d
+               = (x.27*inv(x.25))
+         ts2   = ts2.20
+         z     = decode_point((c7.16⊕h1(<x.24^(x.26*inv(x.28)), ts2.20>)))
+         z.1   = x.24^(x.26*inv(x.28))
+    
+    211. c5    = x.25^x.26
+         c7    = c7.17
+         cert_d
+               = (x.29*inv((x.26*x.30)))
+         ts2   = ts2.21
+         z     = decode_point((c7.17⊕h1(<x.25^(x.29*inv(x.30)), ts2.21>)))
+         z.1   = x.25^(x.29*inv(x.30))
+    
+    212. c5    = x.25^inv(x.26)
+         c7    = c7.17
+         cert_d
+               = (x.29*inv(x.30))
+         ts2   = ts2.21
+         z     = decode_point((c7.17⊕h1(<x.25^(x.29*inv((x.26*x.30))), ts2.21>)))
+         z.1   = x.25^(x.29*inv((x.26*x.30)))
+    
+    213. c5    = x.25^inv((x.26*x.27))
+         c7    = c7.17
+         cert_d
+               = (x.26*x.30)
+         ts2   = ts2.21
+         z     = decode_point((c7.17⊕h1(<x.25^(x.30*inv(x.27)), ts2.21>)))
+         z.1   = x.25^(x.30*inv(x.27))
+    
+    214. c5    = x.25^inv((x.26*x.27))
+         c7    = c7.17
+         cert_d
+               = (x.26*inv(x.30))
+         ts2   = ts2.21
+         z     = decode_point((c7.17⊕h1(<x.25^inv((x.27*x.30)), ts2.21>)))
+         z.1   = x.25^inv((x.27*x.30))
+    
+    215. c5    = x.25^(x.26*x.27)
+         c7    = c7.17
+         cert_d
+               = inv((x.26*x.30))
+         ts2   = ts2.21
+         z     = decode_point((c7.17⊕h1(<x.25^(x.27*inv(x.30)), ts2.21>)))
+         z.1   = x.25^(x.27*inv(x.30))
+    
+    216. c5    = x.25^(x.26*x.27)
+         c7    = c7.17
+         cert_d
+               = (x.30*inv(x.26))
+         ts2   = ts2.21
+         z     = decode_point((c7.17⊕h1(<x.25^(x.27*x.30), ts2.21>)))
+         z.1   = x.25^(x.27*x.30)
+    
+    217. c5    = x.25^(x.26*inv(x.27))
+         c7    = c7.17
+         cert_d
+               = inv(x.30)
+         ts2   = ts2.21
+         z     = decode_point((c7.17⊕h1(<x.25^(x.26*inv((x.27*x.30))), ts2.21>)))
+         z.1   = x.25^(x.26*inv((x.27*x.30)))
+    
+    218. c5    = x.25^(x.26*inv(x.27))
+         c7    = c7.17
+         cert_d
+               = inv((x.26*x.30))
+         ts2   = ts2.21
+         z     = decode_point((c7.17⊕h1(<x.25^inv((x.27*x.30)), ts2.21>)))
+         z.1   = x.25^inv((x.27*x.30))
+    
+    219. c5    = x.25^(x.26*inv(x.27))
+         c7    = c7.17
+         cert_d
+               = (x.27*x.30)
+         ts2   = ts2.21
+         z     = decode_point((c7.17⊕h1(<x.25^(x.26*x.30), ts2.21>)))
+         z.1   = x.25^(x.26*x.30)
+    
+    220. c5    = x.25^(x.26*inv(x.27))
+         c7    = c7.17
+         cert_d
+               = (x.27*x.30*inv(x.26))
+         ts2   = ts2.21
+         z     = decode_point((c7.17⊕h1(<x.25^x.30, ts2.21>)))
+         z.1   = x.25^x.30
+    
+    221. c5    = x.25^(x.26*inv(x.27))
+         c7    = c7.17
+         cert_d
+               = (x.27*inv((x.26*x.30)))
+         ts2   = ts2.21
+         z     = decode_point((c7.17⊕h1(<x.25^inv(x.30), ts2.21>)))
+         z.1   = x.25^inv(x.30)
+    
+    222. c5    = x.26^inv((x.27*x.28))
+         c7    = c7.18
+         cert_d
+               = (x.27*x.31*inv(x.32))
+         ts2   = ts2.22
+         z     = decode_point((c7.18⊕h1(<x.26^(x.31*inv((x.28*x.32))), ts2.22>)))
+         z.1   = x.26^(x.31*inv((x.28*x.32)))
+    
+    223. c5    = x.26^(x.27*x.28)
+         c7    = c7.18
+         cert_d
+               = (x.31*inv((x.27*x.32)))
+         ts2   = ts2.22
+         z     = decode_point((c7.18⊕h1(<x.26^(x.28*x.31*inv(x.32)), ts2.22>)))
+         z.1   = x.26^(x.28*x.31*inv(x.32))
+    
+    224. c5    = x.26^(x.27*x.28*inv(x.29))
+         c7    = c7.18
+         cert_d
+               = inv((x.27*x.32))
+         ts2   = ts2.22
+         z     = decode_point((c7.18⊕h1(<x.26^(x.28*inv((x.29*x.32))), ts2.22>)))
+         z.1   = x.26^(x.28*inv((x.29*x.32)))
+    
+    225. c5    = x.26^(x.27*x.28*inv(x.29))
+         c7    = c7.18
+         cert_d
+               = (x.29*x.32*inv(x.27))
+         ts2   = ts2.22
+         z     = decode_point((c7.18⊕h1(<x.26^(x.28*x.32), ts2.22>)))
+         z.1   = x.26^(x.28*x.32)
+    
+    226. c5    = x.26^(x.27*x.28*inv(x.29))
+         c7    = c7.18
+         cert_d
+               = (x.29*inv((x.27*x.32)))
+         ts2   = ts2.22
+         z     = decode_point((c7.18⊕h1(<x.26^(x.28*inv(x.32)), ts2.22>)))
+         z.1   = x.26^(x.28*inv(x.32))
+    
+    227. c5    = x.26^(x.27*inv(x.28))
+         c7    = c7.18
+         cert_d
+               = (x.28*x.31*inv((x.27*x.32)))
+         ts2   = ts2.22
+         z     = decode_point((c7.18⊕h1(<x.26^(x.31*inv(x.32)), ts2.22>)))
+         z.1   = x.26^(x.31*inv(x.32))
+    
+    228. c5    = x.26^(x.27*inv(x.28))
+         c7    = c7.18
+         cert_d
+               = (x.31*inv(x.32))
+         ts2   = ts2.22
+         z     = decode_point((c7.18⊕
+                               h1(<x.26^(x.27*x.31*inv((x.28*x.32))), ts2.22>)))
+         z.1   = x.26^(x.27*x.31*inv((x.28*x.32)))
+    
+    229. c5    = x.26^(x.27*inv(x.28))
+         c7    = c7.18
+         cert_d
+               = (x.31*inv((x.27*x.32)))
+         ts2   = ts2.22
+         z     = decode_point((c7.18⊕h1(<x.26^(x.31*inv((x.28*x.32))), ts2.22>)))
+         z.1   = x.26^(x.31*inv((x.28*x.32)))
+    
+    230. c5    = x.26^(x.27*inv((x.28*x.29)))
+         c7    = c7.18
+         cert_d
+               = (x.28*x.32)
+         ts2   = ts2.22
+         z     = decode_point((c7.18⊕h1(<x.26^(x.27*x.32*inv(x.29)), ts2.22>)))
+         z.1   = x.26^(x.27*x.32*inv(x.29))
+    
+    231. c5    = x.26^(x.27*inv((x.28*x.29)))
+         c7    = c7.18
+         cert_d
+               = (x.28*x.32*inv(x.27))
+         ts2   = ts2.22
+         z     = decode_point((c7.18⊕h1(<x.26^(x.32*inv(x.29)), ts2.22>)))
+         z.1   = x.26^(x.32*inv(x.29))
+    
+    232. c5    = x.26^(x.27*inv((x.28*x.29)))
+         c7    = c7.18
+         cert_d
+               = (x.28*inv(x.32))
+         ts2   = ts2.22
+         z     = decode_point((c7.18⊕h1(<x.26^(x.27*inv((x.29*x.32))), ts2.22>)))
+         z.1   = x.26^(x.27*inv((x.29*x.32)))
+    
+    233. c5    = x.26^(x.27*inv((x.28*x.29)))
+         c7    = c7.18
+         cert_d
+               = (x.28*inv((x.27*x.32)))
+         ts2   = ts2.22
+         z     = decode_point((c7.18⊕h1(<x.26^inv((x.29*x.32)), ts2.22>)))
+         z.1   = x.26^inv((x.29*x.32))
+    
+    234. c5    = x.27^(x.28*x.29*inv(x.30))
+         c7    = c7.19
+         cert_d
+               = (x.30*x.33*inv((x.28*x.34)))
+         ts2   = ts2.23
+         z     = decode_point((c7.19⊕h1(<x.27^(x.29*x.33*inv(x.34)), ts2.23>)))
+         z.1   = x.27^(x.29*x.33*inv(x.34))
+    
+    235. c5    = x.27^(x.28*x.29*inv(x.30))
+         c7    = c7.19
+         cert_d
+               = (x.33*inv((x.28*x.34)))
+         ts2   = ts2.23
+         z     = decode_point((c7.19⊕
+                               h1(<x.27^(x.29*x.33*inv((x.30*x.34))), ts2.23>)))
+         z.1   = x.27^(x.29*x.33*inv((x.30*x.34)))
+    
+    236. c5    = x.27^(x.28*x.29*inv((x.30*x.31)))
+         c7    = c7.19
+         cert_d
+               = (x.30*x.34*inv(x.28))
+         ts2   = ts2.23
+         z     = decode_point((c7.19⊕h1(<x.27^(x.29*x.34*inv(x.31)), ts2.23>)))
+         z.1   = x.27^(x.29*x.34*inv(x.31))
+    
+    237. c5    = x.27^(x.28*x.29*inv((x.30*x.31)))
+         c7    = c7.19
+         cert_d
+               = (x.30*inv((x.28*x.34)))
+         ts2   = ts2.23
+         z     = decode_point((c7.19⊕h1(<x.27^(x.29*inv((x.31*x.34))), ts2.23>)))
+         z.1   = x.27^(x.29*inv((x.31*x.34)))
+    
+    238. c5    = x.27^(x.28*inv((x.29*x.30)))
+         c7    = c7.19
+         cert_d
+               = (x.29*x.33*inv(x.34))
+         ts2   = ts2.23
+         z     = decode_point((c7.19⊕
+                               h1(<x.27^(x.28*x.33*inv((x.30*x.34))), ts2.23>)))
+         z.1   = x.27^(x.28*x.33*inv((x.30*x.34)))
+    
+    239. c5    = x.27^(x.28*inv((x.29*x.30)))
+         c7    = c7.19
+         cert_d
+               = (x.29*x.33*inv((x.28*x.34)))
+         ts2   = ts2.23
+         z     = decode_point((c7.19⊕h1(<x.27^(x.33*inv((x.30*x.34))), ts2.23>)))
+         z.1   = x.27^(x.33*inv((x.30*x.34)))
+    
+    240. c5    = x.28^(x.29*x.30*inv((x.31*x.32)))
+         c7    = c7.20
+         cert_d
+               = (x.31*x.35*inv((x.29*x.36)))
+         ts2   = ts2.24
+         z     = decode_point((c7.20⊕
+                               h1(<x.28^(x.30*x.35*inv((x.32*x.36))), ts2.24>)))
+         z.1   = x.28^(x.30*x.35*inv((x.32*x.36)))
+  */
+
+rule (modulo E) D_Send_3:
+   [ DeviceReady( pk_s, c2, ts2 ), Fr( ~n3 ), Fr( ~ts3 ) ]
+  --[ DeviceSent( c2, pk_s^~n3, ~ts3, h(<<<c2, pk_s^~n3>, c2^~n3>, ~ts3>) )
+  ]->
+   [
+   Out( <pk_s^~n3, h(<<<<c2, pk_s^~n3>, c2^~n3>, 'D'>, ~ts3>), 
+         h(<<<<h(<<<<c2, pk_s^~n3>, c2^~n3>, 'D'>, ~ts3>), c2>, ts2>, ~ts3>, 
+            pk_s^~n3>), 
+         ~ts3>
+   ),
+   DirectM3( pk_s^~n3, h(<<<<c2, pk_s^~n3>, c2^~n3>, 'D'>, ~ts3>),
+             h(<<<<h(<<<<c2, pk_s^~n3>, c2^~n3>, 'D'>, ~ts3>), c2>, ts2>, ~ts3>, 
+                pk_s^~n3>),
+             ~ts3
+   )
+   ]
+
+  /*
+  rule (modulo AC) D_Send_3:
+     [ DeviceReady( pk_s, c2, ts2 ), Fr( ~n3 ), Fr( ~ts3 ) ]
+    --[ DeviceSent( c2, z, ~ts3, h(<<<c2, z>, z.1>, ~ts3>) ) ]->
+     [
+     Out( <z, h(<<<<c2, z>, z.1>, 'D'>, ~ts3>), 
+           h(<<<<h(<<<<c2, z>, z.1>, 'D'>, ~ts3>), c2>, ts2>, ~ts3>, z>), ~ts3>
+     ),
+     DirectM3( z, h(<<<<c2, z>, z.1>, 'D'>, ~ts3>),
+               h(<<<<h(<<<<c2, z>, z.1>, 'D'>, ~ts3>), c2>, ts2>, ~ts3>, z>), ~ts3
+     )
+     ]
+    variants (modulo AC)
+     1. ~n3   = ~n3.9
+        c2    = c2.11
+        pk_s  = pk_s.12
+        z     = pk_s.12^~n3.9
+        z.1   = c2.11^~n3.9
+    
+     2. ~n3   = ~n3.9
+        c2    = c2.11
+        pk_s  = DH_neutral
+        z     = DH_neutral
+        z.1   = c2.11^~n3.9
+    
+     3. ~n3   = ~n3.9
+        c2    = DH_neutral
+        pk_s  = pk_s.12
+        z     = pk_s.12^~n3.9
+        z.1   = DH_neutral
+    
+     4. ~n3   = ~n3.11
+        c2    = c2.13
+        pk_s  = x.18^x.19
+        z     = x.18^(~n3.11*x.19)
+        z.1   = c2.13^~n3.11
+    
+     5. ~n3   = ~n3.11
+        c2    = DH_neutral
+        pk_s  = z.16^inv(~n3.11)
+        z     = z.16
+        z.1   = DH_neutral
+    
+     6. ~n3   = ~n3.11
+        c2    = DH_neutral
+        pk_s  = x.18^x.19
+        z     = x.18^(~n3.11*x.19)
+        z.1   = DH_neutral
+    
+     7. ~n3   = ~n3.11
+        c2    = z.17^inv(~n3.11)
+        pk_s  = DH_neutral
+        z     = DH_neutral
+        z.1   = z.17
+    
+     8. ~n3   = ~n3.11
+        c2    = x.18^x.19
+        pk_s  = pk_s.14
+        z     = pk_s.14^~n3.11
+        z.1   = x.18^(~n3.11*x.19)
+    
+     9. ~n3   = ~n3.11
+        c2    = x.18^x.19
+        pk_s  = DH_neutral
+        z     = DH_neutral
+        z.1   = x.18^(~n3.11*x.19)
+    
+    10. ~n3   = ~n3.12
+        c2    = DH_neutral
+        pk_s  = x.21^inv((~n3.12*x.22))
+        z     = x.21^inv(x.22)
+        z.1   = DH_neutral
+    
+    11. ~n3   = ~n3.12
+        c2    = DH_neutral
+        pk_s  = x.21^(x.22*inv(~n3.12))
+        z     = x.21^x.22
+        z.1   = DH_neutral
+    
+    12. ~n3   = ~n3.12
+        c2    = z.18^inv(~n3.12)
+        pk_s  = pk_s.15
+        z     = pk_s.15^~n3.12
+        z.1   = z.18
+    
+    13. ~n3   = ~n3.12
+        c2    = z.18^inv(~n3.12)
+        pk_s  = z.17^inv(~n3.12)
+        z     = z.17
+        z.1   = z.18
+    
+    14. ~n3   = ~n3.12
+        c2    = x.21^inv((~n3.12*x.22))
+        pk_s  = DH_neutral
+        z     = DH_neutral
+        z.1   = x.21^inv(x.22)
+    
+    15. ~n3   = ~n3.12
+        c2    = x.21^(x.22*inv(~n3.12))
+        pk_s  = DH_neutral
+        z     = DH_neutral
+        z.1   = x.21^x.22
+    
+    16. ~n3   = ~n3.13
+        c2    = c2.15
+        pk_s  = z.18^inv(~n3.13)
+        z     = z.18
+        z.1   = c2.15^~n3.13
+    
+    17. ~n3   = ~n3.13
+        c2    = DH_neutral
+        pk_s  = x.22^(x.23*inv((~n3.13*x.24)))
+        z     = x.22^(x.23*inv(x.24))
+        z.1   = DH_neutral
+    
+    18. ~n3   = ~n3.13
+        c2    = z.19^inv(~n3.13)
+        pk_s  = x.23^x.24
+        z     = x.23^(~n3.13*x.24)
+        z.1   = z.19
+    
+    19. ~n3   = ~n3.13
+        c2    = z.19^inv(~n3.13)
+        pk_s  = x.23^inv((~n3.13*x.24))
+        z     = x.23^inv(x.24)
+        z.1   = z.19
+    
+    20. ~n3   = ~n3.13
+        c2    = z.19^inv(~n3.13)
+        pk_s  = x.23^(x.24*inv(~n3.13))
+        z     = x.23^x.24
+        z.1   = z.19
+    
+    21. ~n3   = ~n3.13
+        c2    = x.20^x.21
+        pk_s  = x.22^x.23
+        z     = x.22^(~n3.13*x.23)
+        z.1   = x.20^(~n3.13*x.21)
+    
+    22. ~n3   = ~n3.13
+        c2    = x.22^x.23
+        pk_s  = z.18^inv(~n3.13)
+        z     = z.18
+        z.1   = x.22^(~n3.13*x.23)
+    
+    23. ~n3   = ~n3.13
+        c2    = x.22^inv((~n3.13*x.23))
+        pk_s  = pk_s.16
+        z     = pk_s.16^~n3.13
+        z.1   = x.22^inv(x.23)
+    
+    24. ~n3   = ~n3.13
+        c2    = x.22^inv((~n3.13*x.23))
+        pk_s  = z.18^inv(~n3.13)
+        z     = z.18
+        z.1   = x.22^inv(x.23)
+    
+    25. ~n3   = ~n3.13
+        c2    = x.22^(x.23*inv(~n3.13))
+        pk_s  = pk_s.16
+        z     = pk_s.16^~n3.13
+        z.1   = x.22^x.23
+    
+    26. ~n3   = ~n3.13
+        c2    = x.22^(x.23*inv(~n3.13))
+        pk_s  = z.18^inv(~n3.13)
+        z     = z.18
+        z.1   = x.22^x.23
+    
+    27. ~n3   = ~n3.13
+        c2    = x.22^(x.23*inv((~n3.13*x.24)))
+        pk_s  = DH_neutral
+        z     = DH_neutral
+        z.1   = x.22^(x.23*inv(x.24))
+    
+    28. ~n3   = ~n3.14
+        c2    = c2.16
+        pk_s  = x.24^inv((~n3.14*x.25))
+        z     = x.24^inv(x.25)
+        z.1   = c2.16^~n3.14
+    
+    29. ~n3   = ~n3.14
+        c2    = c2.16
+        pk_s  = x.24^(x.25*inv(~n3.14))
+        z     = x.24^x.25
+        z.1   = c2.16^~n3.14
+    
+    30. ~n3   = ~n3.14
+        c2    = z.20^inv(~n3.14)
+        pk_s  = x.24^(x.25*inv((~n3.14*x.26)))
+        z     = x.24^(x.25*inv(x.26))
+        z.1   = z.20
+    
+    31. ~n3   = ~n3.14
+        c2    = x.23^x.24
+        pk_s  = x.25^inv((~n3.14*x.26))
+        z     = x.25^inv(x.26)
+        z.1   = x.23^(~n3.14*x.24)
+    
+    32. ~n3   = ~n3.14
+        c2    = x.23^x.24
+        pk_s  = x.25^(x.26*inv(~n3.14))
+        z     = x.25^x.26
+        z.1   = x.23^(~n3.14*x.24)
+    
+    33. ~n3   = ~n3.14
+        c2    = x.23^inv((~n3.14*x.24))
+        pk_s  = x.25^x.26
+        z     = x.25^(~n3.14*x.26)
+        z.1   = x.23^inv(x.24)
+    
+    34. ~n3   = ~n3.14
+        c2    = x.23^inv((~n3.14*x.24))
+        pk_s  = x.25^inv((~n3.14*x.26))
+        z     = x.25^inv(x.26)
+        z.1   = x.23^inv(x.24)
+    
+    35. ~n3   = ~n3.14
+        c2    = x.23^inv((~n3.14*x.24))
+        pk_s  = x.25^(x.26*inv(~n3.14))
+        z     = x.25^x.26
+        z.1   = x.23^inv(x.24)
+    
+    36. ~n3   = ~n3.14
+        c2    = x.23^(x.24*inv(~n3.14))
+        pk_s  = x.25^x.26
+        z     = x.25^(~n3.14*x.26)
+        z.1   = x.23^x.24
+    
+    37. ~n3   = ~n3.14
+        c2    = x.23^(x.24*inv(~n3.14))
+        pk_s  = x.25^inv((~n3.14*x.26))
+        z     = x.25^inv(x.26)
+        z.1   = x.23^x.24
+    
+    38. ~n3   = ~n3.14
+        c2    = x.23^(x.24*inv(~n3.14))
+        pk_s  = x.25^(x.26*inv(~n3.14))
+        z     = x.25^x.26
+        z.1   = x.23^x.24
+    
+    39. ~n3   = ~n3.14
+        c2    = x.23^(x.24*inv((~n3.14*x.25)))
+        pk_s  = pk_s.17
+        z     = pk_s.17^~n3.14
+        z.1   = x.23^(x.24*inv(x.25))
+    
+    40. ~n3   = ~n3.14
+        c2    = x.23^(x.24*inv((~n3.14*x.25)))
+        pk_s  = z.19^inv(~n3.14)
+        z     = z.19
+        z.1   = x.23^(x.24*inv(x.25))
+    
+    41. ~n3   = ~n3.15
+        c2    = c2.17
+        pk_s  = x.25^(x.26*inv((~n3.15*x.27)))
+        z     = x.25^(x.26*inv(x.27))
+        z.1   = c2.17^~n3.15
+    
+    42. ~n3   = ~n3.15
+        c2    = x.24^x.25
+        pk_s  = x.26^(x.27*inv((~n3.15*x.28)))
+        z     = x.26^(x.27*inv(x.28))
+        z.1   = x.24^(~n3.15*x.25)
+    
+    43. ~n3   = ~n3.15
+        c2    = x.24^inv((~n3.15*x.25))
+        pk_s  = x.26^(x.27*inv((~n3.15*x.28)))
+        z     = x.26^(x.27*inv(x.28))
+        z.1   = x.24^inv(x.25)
+    
+    44. ~n3   = ~n3.15
+        c2    = x.24^(x.25*inv(~n3.15))
+        pk_s  = x.26^(x.27*inv((~n3.15*x.28)))
+        z     = x.26^(x.27*inv(x.28))
+        z.1   = x.24^x.25
+    
+    45. ~n3   = ~n3.15
+        c2    = x.24^(x.25*inv((~n3.15*x.26)))
+        pk_s  = x.27^x.28
+        z     = x.27^(~n3.15*x.28)
+        z.1   = x.24^(x.25*inv(x.26))
+    
+    46. ~n3   = ~n3.15
+        c2    = x.24^(x.25*inv((~n3.15*x.26)))
+        pk_s  = x.27^inv((~n3.15*x.28))
+        z     = x.27^inv(x.28)
+        z.1   = x.24^(x.25*inv(x.26))
+    
+    47. ~n3   = ~n3.15
+        c2    = x.24^(x.25*inv((~n3.15*x.26)))
+        pk_s  = x.27^(x.28*inv(~n3.15))
+        z     = x.27^x.28
+        z.1   = x.24^(x.25*inv(x.26))
+    
+    48. ~n3   = ~n3.16
+        c2    = x.25^(x.26*inv((~n3.16*x.27)))
+        pk_s  = x.28^(x.29*inv((~n3.16*x.30)))
+        z     = x.28^(x.29*inv(x.30))
+        z.1   = x.25^(x.26*inv(x.27))
+    
+    49. c2    = DH_neutral
+        pk_s  = DH_neutral
+        z     = DH_neutral
+        z.1   = DH_neutral
+  */
+
+rule (modulo E) S_Receive_3_Send_4:
+   [ ServerWaiting( c2, ts2 ), DirectM3( c9, c11, c12, ts3 ) ]
+  --[
+  Eq( h(<<<<c11, c2>, ts2>, ts3>, c9>), c12 ),
+  ServerForwarded( c2, c9, ts3 )
+  ]->
+   [ Out( <c9, c11, ts3> ), DirectM4( c9, c11, ts3 ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) U_Receive_4:
+   [ UserWaiting( n1, c2 ), DirectM4( c9, c11, ts3 ) ]
+  --[
+  Eq( h(<<<<c2, c9>, c9^n1>, 'D'>, ts3>), c11 ),
+  UserAccepted( c2, c9, ts3, h(<<<c2, c9>, c9^n1>, ts3>) )
+  ]->
+   [ ]
+
+  /*
+  rule (modulo AC) U_Receive_4:
+     [ UserWaiting( n1, c2 ), DirectM4( c9, c11, ts3 ) ]
+    --[
+    Eq( h(<<<<c2, c9>, z>, 'D'>, ts3>), c11 ),
+    UserAccepted( c2, c9, ts3, h(<<<c2, c9>, z>, ts3>) )
+    ]->
+     [ ]
+    variants (modulo AC)
+     1. c9    = c9.8
+        n1    = n1.9
+        z     = c9.8^n1.9
+    
+     2. c9    = c9.8
+        n1    = one
+        z     = c9.8
+    
+     3. c9    = DH_neutral
+        z     = DH_neutral
+    
+     4. c9    = z.9^x.11
+        n1    = inv(x.11)
+        z     = z.9
+    
+     5. c9    = x.10^x.11
+        n1    = inv((x.11*x.12))
+        z     = x.10^inv(x.12)
+    
+     6. c9    = x.10^x.11
+        n1    = (x.12*inv(x.11))
+        z     = x.10^x.12
+    
+     7. c9    = x.10^inv(x.11)
+        n1    = inv(x.12)
+        z     = x.10^inv((x.11*x.12))
+    
+     8. c9    = x.10^inv(x.11)
+        n1    = (x.11*x.12)
+        z     = x.10^x.12
+    
+     9. c9    = x.10^(x.11*x.12)
+        n1    = inv(x.11)
+        z     = x.10^x.12
+    
+    10. c9    = z.10^(x.12*inv(x.13))
+        n1    = (x.13*inv(x.12))
+        z     = z.10
+    
+    11. c9    = x.11^x.12
+        n1    = (x.13*inv((x.12*x.14)))
+        z     = x.11^(x.13*inv(x.14))
+    
+    12. c9    = x.11^inv(x.12)
+        n1    = (x.13*inv(x.14))
+        z     = x.11^(x.13*inv((x.12*x.14)))
+    
+    13. c9    = x.11^inv((x.12*x.13))
+        n1    = (x.12*x.14)
+        z     = x.11^(x.14*inv(x.13))
+    
+    14. c9    = x.11^inv((x.12*x.13))
+        n1    = (x.12*inv(x.14))
+        z     = x.11^inv((x.13*x.14))
+    
+    15. c9    = x.11^(x.12*x.13)
+        n1    = inv((x.12*x.14))
+        z     = x.11^(x.13*inv(x.14))
+    
+    16. c9    = x.11^(x.12*x.13)
+        n1    = (x.14*inv(x.12))
+        z     = x.11^(x.13*x.14)
+    
+    17. c9    = x.11^(x.12*x.13*inv(x.14))
+        n1    = (x.14*inv(x.12))
+        z     = x.11^x.13
+    
+    18. c9    = x.11^(x.12*inv(x.13))
+        n1    = inv(x.14)
+        z     = x.11^(x.12*inv((x.13*x.14)))
+    
+    19. c9    = x.11^(x.12*inv(x.13))
+        n1    = inv((x.12*x.14))
+        z     = x.11^inv((x.13*x.14))
+    
+    20. c9    = x.11^(x.12*inv(x.13))
+        n1    = (x.13*x.14)
+        z     = x.11^(x.12*x.14)
+    
+    21. c9    = x.11^(x.12*inv(x.13))
+        n1    = (x.13*x.14*inv(x.12))
+        z     = x.11^x.14
+    
+    22. c9    = x.11^(x.12*inv(x.13))
+        n1    = (x.13*inv((x.12*x.14)))
+        z     = x.11^inv(x.14)
+    
+    23. c9    = x.11^(x.12*inv((x.13*x.14)))
+        n1    = (x.13*inv(x.12))
+        z     = x.11^inv(x.14)
+    
+    24. c9    = z.11^inv(n1.9)
+        n1    = n1.9
+        z     = z.11
+    
+    25. c9    = x.12^inv((x.13*x.14))
+        n1    = (x.13*x.15*inv(x.16))
+        z     = x.12^(x.15*inv((x.14*x.16)))
+    
+    26. c9    = x.12^(x.13*x.14)
+        n1    = (x.15*inv((x.13*x.16)))
+        z     = x.12^(x.14*x.15*inv(x.16))
+    
+    27. c9    = x.12^(x.13*x.14*inv(x.15))
+        n1    = inv((x.13*x.16))
+        z     = x.12^(x.14*inv((x.15*x.16)))
+    
+    28. c9    = x.12^(x.13*x.14*inv(x.15))
+        n1    = (x.15*x.16*inv(x.13))
+        z     = x.12^(x.14*x.16)
+    
+    29. c9    = x.12^(x.13*x.14*inv(x.15))
+        n1    = (x.15*inv((x.13*x.16)))
+        z     = x.12^(x.14*inv(x.16))
+    
+    30. c9    = x.12^(x.13*x.14*inv((x.15*x.16)))
+        n1    = (x.15*inv(x.13))
+        z     = x.12^(x.14*inv(x.16))
+    
+    31. c9    = x.12^(x.13*inv(x.14))
+        n1    = (x.14*x.15*inv((x.13*x.16)))
+        z     = x.12^(x.15*inv(x.16))
+    
+    32. c9    = x.12^(x.13*inv(x.14))
+        n1    = (x.15*inv(x.16))
+        z     = x.12^(x.13*x.15*inv((x.14*x.16)))
+    
+    33. c9    = x.12^(x.13*inv(x.14))
+        n1    = (x.15*inv((x.13*x.16)))
+        z     = x.12^(x.15*inv((x.14*x.16)))
+    
+    34. c9    = x.12^(x.13*inv((x.14*x.15)))
+        n1    = (x.14*x.16)
+        z     = x.12^(x.13*x.16*inv(x.15))
+    
+    35. c9    = x.12^(x.13*inv((x.14*x.15)))
+        n1    = (x.14*x.16*inv(x.13))
+        z     = x.12^(x.16*inv(x.15))
+    
+    36. c9    = x.12^(x.13*inv((x.14*x.15)))
+        n1    = (x.14*inv(x.16))
+        z     = x.12^(x.13*inv((x.15*x.16)))
+    
+    37. c9    = x.12^(x.13*inv((x.14*x.15)))
+        n1    = (x.14*inv((x.13*x.16)))
+        z     = x.12^inv((x.15*x.16))
+    
+    38. c9    = x.13^x.14
+        n1    = n1.10
+        z     = x.13^(n1.10*x.14)
+    
+    39. c9    = x.13^inv((n1.10*x.15))
+        n1    = n1.10
+        z     = x.13^inv(x.15)
+    
+    40. c9    = x.13^(x.14*x.15*inv(x.16))
+        n1    = (x.16*x.17*inv((x.14*x.18)))
+        z     = x.13^(x.15*x.17*inv(x.18))
+    
+    41. c9    = x.13^(x.14*x.15*inv(x.16))
+        n1    = (x.17*inv((x.14*x.18)))
+        z     = x.13^(x.15*x.17*inv((x.16*x.18)))
+    
+    42. c9    = x.13^(x.14*x.15*inv((x.16*x.17)))
+        n1    = (x.16*x.18*inv(x.14))
+        z     = x.13^(x.15*x.18*inv(x.17))
+    
+    43. c9    = x.13^(x.14*x.15*inv((x.16*x.17)))
+        n1    = (x.16*inv((x.14*x.18)))
+        z     = x.13^(x.15*inv((x.17*x.18)))
+    
+    44. c9    = x.13^(x.14*inv(n1.10))
+        n1    = n1.10
+        z     = x.13^x.14
+    
+    45. c9    = x.13^(x.14*inv((x.15*x.16)))
+        n1    = (x.15*x.17*inv(x.18))
+        z     = x.13^(x.14*x.17*inv((x.16*x.18)))
+    
+    46. c9    = x.13^(x.14*inv((x.15*x.16)))
+        n1    = (x.15*x.17*inv((x.14*x.18)))
+        z     = x.13^(x.17*inv((x.16*x.18)))
+    
+    47. c9    = x.14^(x.15*x.16*inv((x.17*x.18)))
+        n1    = (x.17*x.19*inv((x.15*x.20)))
+        z     = x.14^(x.16*x.19*inv((x.18*x.20)))
+    
+    48. c9    = x.14^(x.15*inv((n1.11*x.17)))
+        n1    = n1.11
+        z     = x.14^(x.15*inv(x.17))
+  */
+
+lemma executable:
+  exists-trace
+  "∃ c2 c9 ts3 sk #i #j #k #l.
+    ((((((UserSent( c2 ) @ #i) ∧ (DeviceSent( c2, c9, ts3, sk ) @ #j)) ∧
+        (ServerForwarded( c2, c9, ts3 ) @ #k)) ∧
+       (UserAccepted( c2, c9, ts3, sk ) @ #l)) ∧
+      (#i < #j)) ∧
+     (#j < #k)) ∧
+    (#k < #l)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ c2 c9 ts3 sk #i #j #k #l.
+  (UserSent( c2 ) @ #i) ∧
+  (DeviceSent( c2, c9, ts3, sk ) @ #j) ∧
+  (ServerForwarded( c2, c9, ts3 ) @ #k) ∧
+  (UserAccepted( c2, c9, ts3, sk ) @ #l)
+ ∧
+  (#i < #j) ∧ (#j < #k) ∧ (#k < #l)"
+*/
+simplify
+solve( !UserData( pk_s, hidp, cert_u ) ▶₀ #i )
+  case Initialize
+  solve( DeviceReady( pk_s, 'g'^(~n1*~sk_s), ts2 ) ▶₀ #j )
+    case D_Recover_C2
+    solve( ServerWaiting( 'g'^(~n1*~sk_s), ts2.1 ) ▶₀ #k )
+      case S_Receive_1_Send_2
+      solve( DirectM3( 'g'^(~n3*~sk_s), c11,
+                       h(<<<<c11, 'g'^(~n1*~sk_s)>, ~ts2>, ~ts3>, 'g'^(~n3*~sk_s)>), ~ts3
+             ) ▶₁ #k )
+        case D_Send_3
+        solve( UserWaiting( ~n1, 'g'^(~n1*~sk_s) ) ▶₀ #l )
+          case U_Send_1
+          solve( DirectM4( 'g'^(~n3*~sk_s),
+                           h(<<<<'g'^(~n1*~sk_s), 'g'^(~n3*~sk_s)>, 'g'^(~n1*~n3*~sk_s)>, 'D'>, ~ts3
+                             >),
+                           ~ts3
+                 ) ▶₁ #l )
+            case S_Receive_3_Send_4
+            SOLVED // trace found
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+
+
+
+
+
+
+
+
+
+
+
+==============================================================================
+/* All wellformedness checks were successful. */
+
+/*
+Generated from:
+Tamarin version 1.11.0
+Maude version 2.7.1
+Git revision: da10dd3d17709595f977d73d807a4db71f2ca646, branch: develop
+Compiled at: 2025-01-12 20:55:56.381838175 UTC
+*/
+
+end
+==============================================================================
+summary of summaries:
+
+analyzed: AIEHIS_Direct_Split_Test.spthy
+
+  processing time: 14.45s
+  
+  executable (exists-trace): verified (8 steps)
+
+==============================================================================
