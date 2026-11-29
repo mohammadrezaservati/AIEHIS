@@ -9,61 +9,63 @@ request. The protocol uses server-side credential versioning to support
 password and biometric updates and credential revocation.
 
 This repository contains the Python prototype, the benchmark script,
-and the Tamarin models used in the study. The manuscript also reports
-a Scyther analysis and a Real-or-Random (RoR) analysis.
+and selected outputs from the Tamarin analysis. The manuscript also
+reports a Scyther analysis and a Real-or-Random (RoR) analysis.
 
 ## Repository files
 
 | File | Purpose |
 | --- | --- |
-| `aiehis_lab.py` | Python prototype for running the AIEHIS protocol. |
-| `benchmark_aiehis.py` | Script for benchmarking the Python prototype. |
-| `AIEHIS.spthy` | Base Tamarin model of the authentication phase. |
-| `AIEHIS_Direct_Split_Test.spthy` | Tamarin model used to verify executability under direct message delivery. |
-| `AIEHIS_Direct_Split.log` | Log of the first successful Tamarin run. |
-| `AIEHIS_Public_Split.spthy` | Tamarin model for the public-channel analysis. |
-| `figures/` | Terminal output, a formatted verification summary, and a browser view of an intermediate proof step. |
+| [`aiehis_lab.py`](./aiehis_lab.py) | Python prototype of the AIEHIS protocol. |
+| [`benchmark_aiehis.py`](./benchmark_aiehis.py) | Script for benchmarking the prototype. |
+| [`AIEHIS_Direct_Split.log`](./AIEHIS_Direct_Split.log) | Log of the first successful Tamarin run under direct message delivery. |
+| [`Result tamarin.PNG`](./Result%20tamarin.PNG) | Original terminal output from the 15.55-second Tamarin rerun. |
+| [`combine.png`](./combine.png) | Formatted view of the executability lemma and its verification result. |
+| [`tamarin.PNG`](./tamarin.PNG) | Intermediate proof step for the public-channel model in Tamarin's browser interface. |
 
 ## Run the prototype and benchmark
 
 The prototype was developed using Python 3.12. From the repository
-directory, run:
+directory, run the prototype with:
 
 ```bash
 python aiehis_lab.py
+```
+
+Run the benchmark with:
+
+```bash
 python benchmark_aiehis.py
 ```
 
-## Reproduce the Tamarin check
+## Tamarin verification
 
-The reported check used Tamarin Prover 1.11.0 with Maude 2.7.1.
-From the repository directory, run:
+The verification used Tamarin Prover 1.11.0 with Maude 2.7.1.
+Tamarin verified the `executable` lemma in eight proof steps under
+direct message delivery. The witness shows a complete four-message run
+in which the user and the IoT device derive the same session key.
+
+To reproduce this check, place the model file
+`AIEHIS_Direct_Split_Test.spthy` in the working directory and run:
 
 ```bash
 tamarin-prover --prove=executable AIEHIS_Direct_Split_Test.spthy
 ```
 
-Tamarin verified the `executable` lemma in eight proof steps. The
-witness shows a complete four-message run under direct message
-delivery in which the user and the IoT device derive the same
-session key.
-
-## Tamarin verification figures
-
 ### Direct-delivery model
 
-![Original Tamarin terminal output showing the verified executability lemma](./figures/tamarin-terminal-output.png)
+![Original Tamarin terminal output showing the verified executability lemma](./Result%20tamarin.PNG)
 
-*Terminal output from the 15.55-second rerun.*
+*Original terminal output from the 15.55-second rerun.*
 
-![Formatted executability lemma and verification result](./figures/tamarin-executability-summary.png)
+![Formatted AIEHIS executability lemma and verification result](./combine.png)
 
-*Formatted view of the lemma and its result. The same session-key
-variable `sk` appears in the `DeviceSent` and `UserAccepted` events.*
+*The same session-key variable `sk` appears in the `DeviceSent` and
+`UserAccepted` events.*
 
 ### Public-channel model
 
-![Intermediate proof step for the public-channel model in Tamarin](./figures/tamarin-public-channel-interactive.png)
+![Intermediate proof step for the AIEHIS public-channel model](./tamarin.PNG)
 
 *An intermediate proof step in Tamarin's browser interface. The
 public-channel analysis remained inconclusive within the available
